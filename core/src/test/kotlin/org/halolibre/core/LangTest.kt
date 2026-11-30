@@ -1,12 +1,12 @@
 package org.halolibre.core
 
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Test
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class LangTest {
-    @After fun francais() = Lang.use("fr")
+    @AfterTest fun francais() = Lang.use("fr")
 
     @Test fun `le francais seulement pour un telephone en francais`() {
         Lang.use("fr")
