@@ -86,7 +86,7 @@ fun TapSection(ui: DeviceUi, actions: DeviceActions) {
         Text(
             tr("Sans téléphone, les réglages ci-dessus ne s'appliquent pas : le SmartHalo garde ses raccourcis, dont ", "Without a phone, the settings above do not apply: the SmartHalo keeps its own shortcuts, including ") +
                 tr("deux appuis courts pour le feu et votre code d'alarme. Certaines actions n'ont d'effet que pendant ", "two short taps for the light and your alarm code. Some actions only work during ") +
-                tr("une sortie ou un guidage.", "a ride or guidance."),
+                tr("une sortie ou un guidage. Tapés sur l'écran du mode guidon, les rythmes du feu ne font rien.", "a ride or guidance. Tapped on the handlebar mode screen, light patterns do nothing."),
             Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

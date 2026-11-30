@@ -21,7 +21,7 @@ android {
         applicationId = "org.halolibre.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        versionCode = 7
         versionName = if (phoneAlerts) "0.4.0" else "0.4.0-sans-alertes"
         buildConfigField("boolean", "PHONE_ALERTS", "$phoneAlerts")
         // Processeurs des téléphones ; retirez ce filtre pour un émulateur x86.

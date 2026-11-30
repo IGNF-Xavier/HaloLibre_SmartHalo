@@ -297,10 +297,11 @@ class RideController(
 
     /**
      * Les mêmes rythmes tapés sur l'écran du mode guidon. Contrairement au capteur du SmartHalo, l'écran
-     * n'a rien fait de lui-même : l'action attribuée est donc exécutée telle quelle.
+     * n'a rien fait de lui-même : l'action attribuée est donc exécutée par l'application. Les actions
+     * du feu sont ignorées : on ne le commande pas depuis l'écran.
      */
     fun onScreenTaps(taps: List<Boolean>): TapAction {
-        val action = settings.value.gestures[Gestures.key(taps)] ?: TapAction.NONE
+        val action = settings.value.gestures[Gestures.key(taps)]?.takeIf { it.onScreen } ?: TapAction.NONE
         perform(action)
         return action
     }

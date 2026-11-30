@@ -13,6 +13,9 @@ enum class TapAction(private val fr: String, private val en: String) {
     END_RIDE("Terminer la sortie", "End the ride");
 
     val title get() = tr(fr, en)
+
+    /** Vrai quand l'action a un sens en tapant l'écran du téléphone : le feu appartient au SmartHalo. */
+    val onScreen get() = this != LIGHT && this != LIGHT_MODE
 }
 
 /**

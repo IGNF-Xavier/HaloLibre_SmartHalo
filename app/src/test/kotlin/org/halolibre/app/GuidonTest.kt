@@ -209,6 +209,15 @@ class GuidonTest {
         model.graph.ride.onScreenTaps(listOf(true))
         assertEquals(true, (model.graph.ride.state.value.overlay as RingOverlay.Battery).ofPhone)
         assertEquals(TapAction.NONE, model.graph.ride.onScreenTaps(listOf(true, true, true)))
+        // Le double appui, réglé d'origine sur le feu, n'a pas cours sur l'écran ; le mode du feu non plus.
+        assertEquals(TapAction.NONE, model.graph.ride.onScreenTaps(listOf(false, false)))
+        model.graph.settings.update { it.copy(gestures = it.gestures + ("SSS" to TapAction.LIGHT_MODE)) }
+        val mode = model.graph.settings.value.frontMode
+        assertEquals(TapAction.NONE, model.graph.ride.onScreenTaps(listOf(false, false, false)))
+        assertEquals(mode, model.graph.settings.value.frontMode)
+        val demo = DemoRide(Demo.route(), model.graph.settings, cues, model.graph.scope, alerts = false) { 80 }
+        assertEquals(TapAction.NONE, demo.onScreenTaps(listOf(false, false)))
+        demo.stop()
         model.graph.ride.finish()
         assertNull(model.graph.ride.state.value.overlay)
     }

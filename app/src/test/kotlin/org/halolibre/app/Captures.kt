@@ -7,7 +7,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.layout.onSizeChanged
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -49,7 +56,7 @@ open class Captures {
     @Before fun langue() = Lang.use(RuntimeEnvironment.getApplication().resources.configuration.locales[0].language)
     @After fun francais() = Lang.use("fr")
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val ready = LinkState.Ready(DeviceInfo("1000-0000", "1.0.0.0"))
     private val trace = (0..80).map { Point(48.85 + it * 0.0003 + sin(it / 7.0) * 0.001, 2.34 + it * 0.0006 + sin(it / 13.0) * 0.003) }
@@ -62,8 +69,13 @@ open class Captures {
         RideSummary(moment - 86_400_000L * 2, RideStats(15_240.0, 3_000_000, 3_500_000, 0.0, 10.8), 140.0, trace.reversed().map { Point(it.lat, it.lon * 1.0003) }, false),
     )
 
-    private fun shot(name: String, tab: Tab, dark: Boolean = false, scrollTo: String? = null, content: @Composable (Modifier) -> Unit) {
+    private fun shot(
+        name: String, tab: Tab, dark: Boolean = false, scrollTo: String? = null, open: Boolean = false,
+        content: @Composable (Modifier) -> Unit,
+    ) {
         rule.setContent { HaloTheme(dark) { AppFrame(tab, {}, SnackbarHostState(), content) } }
+        // Le panneau d'itinéraire s'ouvre réduit : [open] le déplie.
+        if (open) rule.onNodeWithTag("poignee").performClick()
         if (scrollTo != null) rule.onNodeWithText(scrollTo).performScrollTo()
         val folder = if (Lang.english) "build/captures/en" else "build/captures"
         rule.onRoot().captureRoboImage("$folder/$name.png")
@@ -133,8 +145,19 @@ open class Captures {
     }
 
     @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
-    @Test fun trajetEnregistrePetitEcran() = shot("17-trajet-enregistre", Tab.MAP) {
+    @Test fun trajetEnregistrePetitEcran() = shot("17-trajet-enregistre", Tab.MAP, open = true) {
         MapScreen(MapUi(selection = planned.copy(savedId = 2, savedTitle = "Aller au travail"), origin = departure), MapActions(), it, fakeMap)
+    }
+
+    @Test fun carteLibre() {
+        var opened = false
+        shot("39-carte-libre", Tab.MAP) { MapScreen(MapUi(saved = saved), MapActions(openSearch = { o -> opened = o }), it, fakeMap) }
+        rule.onNodeWithText(tr("Mes trajets (2)", "My routes (2)")).performClick()
+        assertTrue(opened)
+    }
+
+    @Test fun aucunTrajet() = shot("40-aucun-trajet", Tab.MAP) {
+        MapScreen(MapUi(searchOpen = true), MapActions(), it, fakeMap)
     }
 
     @Test fun mesTrajets() = shot("18-mes-trajets", Tab.MAP) {
@@ -198,14 +221,14 @@ open class Captures {
 
     @Test fun variantes() {
         var chosen = -1
-        shot("25-variantes", Tab.MAP) {
+        shot("25-variantes", Tab.MAP, open = true) {
             MapScreen(MapUi(selection = proposals()), MapActions(choose = { i -> chosen = i }), it, fakeMap)
         }
         rule.onNodeWithText(tr("Rapide", "Fast")).performClick()
         assertEquals(1, chosen)
     }
 
-    @Test fun variantesNuitEnCours() = shot("26-variantes-en-cours", Tab.MAP, dark = true) {
+    @Test fun variantesNuitEnCours() = shot("26-variantes-en-cours", Tab.MAP, dark = true, open = true) {
         val all = proposals()
         val first = all.copy(options = all.options.take(1).map { o -> o.copy(profile = null, profileLoading = true) }, comparing = true).showing(0)
         MapScreen(MapUi(selection = first, origin = departure), MapActions(), it, fakeMap)
@@ -213,10 +236,56 @@ open class Captures {
 
     @Test fun variantesPetitEcran() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+w360dp-h640dp")
-        shot("27-variantes-petit", Tab.MAP) { MapScreen(MapUi(selection = proposals(), origin = departure), MapActions(), it, fakeMap) }
+        shot("27-variantes-petit", Tab.MAP, open = true) { MapScreen(MapUi(selection = proposals(), origin = departure), MapActions(), it, fakeMap) }
     }
 
-    @Test fun traceImportee() = shot("28-gpx-profil", Tab.MAP) {
+    /** Panneau réduit puis déplié : la carte garde la place, et son cadrage ne bouge pas quand on déplie. */
+    private fun panneau(name: String, dark: Boolean, ui: MapUi, share: Float = 0.40f) {
+        var margins = org.halolibre.app.map.MapMargins(0, 0, 0)
+        var mapHeight = 0
+        var chosen = -1
+        shot(name, Tab.MAP, dark = dark) {
+            MapScreen(ui, MapActions(choose = { i -> chosen = i }), it) { m, asked ->
+                margins = asked
+                ground(m.onSizeChanged { size -> mapHeight = size.height })
+            }
+        }
+        val density = rule.density.density
+        val reduced = margins
+        // Une part [share] de la hauteur reste au tracé, marges de cadrage déduites.
+        val free = mapHeight / density - reduced.top - reduced.bottom
+        assertTrue("carte libre : $free dp", free >= mapHeight / density * share)
+        assertEquals(48, reduced.side)
+        rule.onAllNodesWithTag("profil").assertCountEquals(0)
+        rule.onNodeWithText(tr("Rapide", "Fast")).performClick()
+        assertEquals(1, chosen)
+
+        rule.onNodeWithText(tr("Détails", "Details")).performClick()
+        rule.onNodeWithTag("profil").assertExists()
+        rule.waitForIdle()
+        assertEquals(reduced, margins)
+        // La poignée referme, tout comme le retour d'Android.
+        rule.onNodeWithTag("poignee").performClick()
+        rule.onAllNodesWithTag("profil").assertCountEquals(0)
+        rule.onNodeWithTag("poignee").performTouchInput { swipeUp(startY = bottom, endY = bottom - 200f) }
+        rule.onNodeWithTag("profil").assertExists()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onAllNodesWithTag("profil").assertCountEquals(0)
+    }
+
+    @Test fun carteVisible() = panneau("36-carte-visible", false, MapUi(selection = proposals(), origin = departure))
+
+    @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
+    @Test fun carteVisiblePetitEcran() = panneau("37-carte-visible-petit", true, MapUi(selection = proposals(), origin = departure), 0.33f)
+
+    @Test fun traceImporteeReduite() = shot("38-gpx-reduit", Tab.MAP) {
+        MapScreen(
+            MapUi(selection = Selection("Boucle du dimanche", "Fichier GPX", route = route, profile = relief(route, 40.0))),
+            MapActions(), it, fakeMap,
+        )
+    }
+
+    @Test fun traceImportee() = shot("28-gpx-profil", Tab.MAP, open = true) {
         MapScreen(
             MapUi(selection = Selection("Boucle du dimanche", "Fichier GPX", route = route, profile = relief(route, 40.0))),
             MapActions(), it, fakeMap,

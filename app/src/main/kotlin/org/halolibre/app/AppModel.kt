@@ -774,7 +774,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (write(saved)) {
             map = map.copy(saved = listOf(saved) + map.saved)
             markSaved(saved.id, title)
-            say(tr("Trajet enregistré.", "Route saved."))
+            say(tr("Trajet enregistré. Il est sous « Mes trajets ».", "Route saved. Find it under “My routes”."))
         }
     }
 

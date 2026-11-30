@@ -103,9 +103,9 @@ class DemoRide(
         show(4.0, RingOverlay.Clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))
     }
 
-    /** Les tapotements à l'écran ; les actions qui demandent un appareil ne font rien ici. */
+    /** Les tapotements à l'écran ; comme en sortie réelle, le feu ne s'y commande pas. */
     fun onScreenTaps(taps: List<Boolean>): TapAction {
-        val action = settings.value.gestures[Gestures.key(taps)] ?: TapAction.NONE
+        val action = settings.value.gestures[Gestures.key(taps)]?.takeIf { it.onScreen } ?: TapAction.NONE
         val goal = settings.value.goalKm
         when (action) {
             TapAction.CLOCK -> showClock()

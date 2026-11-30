@@ -111,7 +111,7 @@ private fun Connection(ui: DeviceUi, actions: DeviceActions) {
                     Glyph(R.drawable.ic_ring, null, Modifier.size(38.dp), MaterialTheme.colorScheme.outline)
                 }
                 Text(
-                    link.problem ?: tr("Gardez le SmartHalo près du téléphone et touchez-le pour le réveiller.", "Keep the SmartHalo near the phone and tap it to wake it up."),
+                    link.problem ?: tr("Gardez le SmartHalo près du téléphone, bougez-le puis touchez-le pour le réveiller. S'il ne réagit toujours pas, branchez-le en USB.", "Keep the SmartHalo near the phone, move it, then tap it to wake it up. If it still does not react, plug it into USB."),
                     Modifier.fillMaxWidth().padding(vertical = 16.dp), textAlign = TextAlign.Center,
                     color = if (link.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -296,6 +296,13 @@ private fun PasswordSection(actions: DeviceActions) {
     var removing by remember { mutableStateOf(false) }
     SectionTitle(tr("Mot de passe", "Password"))
     Group {
+        Text(
+            tr(
+                "Pour garder le SmartHalo allumé, définissez un mot de passe. Sans lui, il s'éteint après 8 h sans connexion au téléphone : il faut alors le brancher en USB. Avec, il reste allumé et continue d'utiliser sa batterie. Sans téléphone et au repos, le tactile se met en veille : bougez-le avant de le toucher.",
+                "To keep the SmartHalo on, set a password. Without one, it powers off after 8 hours with no phone connection, and must then be plugged into USB. With one, it stays on and keeps using its battery. With no phone and at rest, touch goes to sleep: move it before tapping.",
+            ),
+            Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyMedium,
+        )
         SettingRow(tr("Définir ou changer le mot de passe", "Set or change the password"), tr("Empêche une autre personne de commander votre SmartHalo", "Stops other people from controlling your SmartHalo"), onClick = { editing = true })
         SettingRow(tr("Retirer le mot de passe", "Remove the password"), tr("Efface aussi le code d'alarme et le nom de l'appareil", "Also erases the alarm code and device name"), onClick = { removing = true })
         Text(
@@ -359,7 +366,7 @@ private fun DeviceSection(ui: DeviceUi, actions: DeviceActions) {
         dismissButton = { TextButton({ renaming = false }) { Text(tr("Annuler", "Cancel")) } },
     )
     if (powering) Confirm(
-        tr("Éteindre le SmartHalo ?", "Power off the SmartHalo?"), tr("L'appareil s'arrête et la liaison est coupée.", "The device shuts down and the connection is closed."), tr("Éteindre", "Power off"),
+        tr("Éteindre le SmartHalo ?", "Power off the SmartHalo?"), tr("L'application ne pourra pas le rallumer : il faudra le brancher en USB.", "The app will not be able to turn it back on: you will have to plug it into USB."), tr("Éteindre", "Power off"),
         onDismiss = { powering = false }, onConfirm = actions.powerOff,
     )
 }

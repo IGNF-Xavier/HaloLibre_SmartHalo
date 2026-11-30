@@ -12,6 +12,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -245,17 +251,19 @@ private fun SearchAction(icon: Int, text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EndpointRow(color: Color, role: String, value: String, onClick: () -> Unit) {
+private fun EndpointRow(color: Color, role: String, value: String, compact: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = tr("Modifier", "Change"), onClick = onClick)
-            .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            // Sans son intitulé, la ligne le garde pour la lecture d'écran.
+            .semantics { if (compact) contentDescription = tr("$role : $value", "$role: $value") }
+            .heightIn(min = if (compact) 48.dp else 56.dp).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Les couleurs reprennent les points de la carte.
         Box(Modifier.size(14.dp).background(color, CircleShape))
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!compact) Text(role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -263,18 +271,18 @@ private fun EndpointRow(color: Color, role: String, value: String, onClick: () -
 
 /** Départ et arrivée du trajet affiché, chacun modifiable d'un toucher. */
 @Composable
-private fun Endpoints(ui: MapUi, actions: MapActions) {
+private fun Endpoints(ui: MapUi, actions: MapActions, compact: Boolean) {
     Surface(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 8.dp,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                EndpointRow(LocalSignal.current.turn, tr("Départ", "From"), ui.origin?.title ?: tr("Ma position", "My location")) {
+                EndpointRow(LocalSignal.current.turn, tr("Départ", "From"), ui.origin?.title ?: tr("Ma position", "My location"), compact) {
                     actions.edit(Endpoint.ORIGIN)
                 }
                 HorizontalDivider(Modifier.padding(start = 44.dp))
-                EndpointRow(MaterialTheme.colorScheme.error, tr("Arrivée", "To"), ui.selection!!.title) { actions.edit(Endpoint.DESTINATION) }
+                EndpointRow(MaterialTheme.colorScheme.error, tr("Arrivée", "To"), ui.selection!!.title, compact) { actions.edit(Endpoint.DESTINATION) }
             }
             Column(Modifier.padding(end = 4.dp)) {
                 IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer le trajet", "Remove route")) }
@@ -441,8 +449,117 @@ private fun Proposals(selection: Selection, actions: MapActions, compact: Boolea
     )
 }
 
+/** Un geste vertical sur le panneau le déplie (vers le haut) ou le réduit (vers le bas). */
 @Composable
-private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, compact: Boolean, maxHeight: Dp, modifier: Modifier) {
+private fun Modifier.swipePanel(onExpanded: (Boolean) -> Unit): Modifier {
+    val change by rememberUpdatedState(onExpanded)
+    return pointerInput(Unit) {
+        val threshold = 32.dp.toPx()
+        var moved = 0f
+        detectVerticalDragGestures(
+            onDragStart = { moved = 0f },
+            onDragEnd = { if (moved <= -threshold) change(true) else if (moved >= threshold) change(false) },
+        ) { pointer, delta -> pointer.consume(); moved += delta }
+    }
+}
+
+/** La poignée du panneau : un toucher ou un glissement change sa taille. */
+@Composable
+private fun PanelHandle(expanded: Boolean, onExpanded: (Boolean) -> Unit) {
+    val label = if (expanded) tr("Réduire le panneau", "Collapse the panel") else tr("Afficher le détail", "Show details")
+    Column(
+        Modifier.fillMaxWidth().testTag("poignee").swipePanel(onExpanded).clickable(onClickLabel = label) { onExpanded(!expanded) }
+            .semantics { contentDescription = label }.heightIn(min = if (expanded) 44.dp else 24.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+        if (expanded) Text(
+            tr("Voir la carte", "Show the map"), Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** Les variantes en petit : de quoi comparer sans cacher la carte. */
+@Composable
+private fun OptionStrip(selection: Selection, actions: MapActions) {
+    val colors = MaterialTheme.colorScheme
+    val state = rememberLazyListState()
+    LazyRow(
+        Modifier.fillMaxWidth().selectableGroup(), state = state,
+        horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        itemsIndexed(selection.options) { i, option ->
+            val selected = i == selection.chosen
+            Surface(
+                Modifier.widthIn(max = 200.dp).selectable(selected, role = Role.RadioButton) { actions.choose(i) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+                contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(option.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${minutes(option.seconds, option.route.length)} min · ${Format.km(option.route.length)} km",
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (selection.comparing) item { CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(22.dp), strokeWidth = 2.5.dp) }
+    }
+}
+
+/** Panneau réduit : le choix, le relief en une ligne ; tout le reste est à un toucher. */
+@Composable
+private fun RouteSummary(
+    selection: Selection, route: Route, actions: MapActions, onExpanded: (Boolean) -> Unit, onSave: () -> Unit,
+) {
+    if (selection.options.isNotEmpty()) OptionStrip(selection, actions)
+    else Text(
+        "${Format.km(route.length)} km · ${minutes(selection.seconds, route.length)} min",
+        style = MaterialTheme.typography.titleMedium,
+    )
+    selection.note?.let {
+        Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = LocalSignal.current.warn)
+    }
+    val profile = selection.profile
+    Row(
+        Modifier.fillMaxWidth().swipePanel(onExpanded).clickable { onExpanded(true) }.heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            when {
+                profile != null -> tr(
+                    "D+ ${profile.ascent.roundToInt()} m · max ${profile.maxSlope.roundToInt()} %",
+                    "Up ${profile.ascent.roundToInt()} m · max ${profile.maxSlope.roundToInt()}%",
+                )
+                selection.profileLoading -> tr("Calcul du relief…", "Computing elevation…")
+                else -> tr("Relief inconnu", "Elevation unknown")
+            },
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (selection.savedId == null) TextButton(onSave, contentPadding = PaddingValues(horizontal = 8.dp)) {
+            Text(tr("Enregistrer", "Save"), style = MaterialTheme.typography.titleSmall)
+        } else Text(
+            tr("Enregistré ✓", "Saved ✓"), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            tr("Détails", "Details"), Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun RoutePanel(
+    ui: MapUi, selection: Selection, actions: MapActions, compact: Boolean, maxHeight: Dp,
+    expanded: Boolean, onExpanded: (Boolean) -> Unit, modifier: Modifier,
+) {
     Surface(
         modifier.fillMaxWidth().heightIn(max = maxHeight), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
@@ -456,14 +573,18 @@ private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, com
         )
         val route = selection.route
         val ready = route != null && !selection.loading && selection.problem == null
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = if (ready) 0.dp else 12.dp, bottom = 10.dp)) {
+            if (ready) PanelHandle(expanded, onExpanded)
             // Le détail défile ; le bouton de départ reste toujours sous le pouce.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 // Pour un trajet calculé, départ et arrivée sont déjà affichés en haut de l'écran.
                 if (selection.place == null) Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).padding(top = 6.dp)) {
-                        Text(selection.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (selection.detail.isNotEmpty()) Text(
+                        Text(
+                            selection.title, style = MaterialTheme.typography.titleLarge,
+                            maxLines = if (expanded || !ready) 2 else 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (selection.detail.isNotEmpty() && (expanded || !ready)) Text(
                             selection.detail, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -485,6 +606,7 @@ private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, com
                                 if (selection.place != null) QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f))
                             }
                         }
+                        route != null && !expanded -> RouteSummary(selection, route, actions, onExpanded) { naming = true }
                         route != null -> {
                             if (saved != null) Row(
                                 Modifier.fillMaxWidth().clickable(onClickLabel = tr("Renommer", "Rename")) { naming = true }.heightIn(min = 44.dp),
@@ -545,7 +667,7 @@ private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, com
             }
             if (ready) BigButton(
                 if (ui.launching) tr("Préparation du guidage…", "Preparing guidance…") else tr("Démarrer le guidage", "Start guidance"),
-                { actions.guide(GuideMode.TURNS) }, Modifier.padding(top = 8.dp, end = 8.dp), icon = R.drawable.ic_arrow, enabled = !ui.launching,
+                { actions.guide(GuideMode.TURNS) }, Modifier.padding(top = if (expanded) 8.dp else 2.dp, end = 8.dp), icon = R.drawable.ic_arrow, enabled = !ui.launching,
             )
         }
     }
@@ -561,6 +683,11 @@ fun MapScreen(
     var choosingStyle by remember { mutableStateOf(false) }
     var panelHeight by remember { mutableIntStateOf(0) }
     var topHeight by remember { mutableIntStateOf(0) }
+    // La carte d'abord : le panneau s'ouvre réduit, et le redevient pour un autre trajet.
+    var expanded by remember(ui.selection?.title, ui.selection?.place?.point, ui.origin?.point) { mutableStateOf(false) }
+    // Le cadrage suit le panneau réduit : le déplier ne déplace pas la carte.
+    var reducedPanel by remember { mutableIntStateOf(0) }
+    var reducedTop by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val height = maxHeight
@@ -568,8 +695,9 @@ fun MapScreen(
         val panelShown = ui.selection != null && !ui.searchOpen && ui.tapFor == null
         // Le tracé est cadré dans l'espace laissé libre ; s'il en reste trop peu, les marges se resserrent.
         val measured = with(density) {
-            val top = topHeight.toDp().value.toInt() + 16
-            val bottom = if (panelShown) panelHeight.toDp().value.toInt() + 24 else 110
+            // La marge du haut compte l'espace autour du bandeau et la taille des points.
+            val top = (if (panelShown && reducedTop > 0) reducedTop else topHeight).toDp().value.toInt() + 32
+            val bottom = if (panelShown) (if (reducedPanel > 0) reducedPanel else panelHeight).toDp().value.toInt() + 36 else 110
             val room = (height.value.toInt() - 110).coerceAtLeast(0)
             if (top + bottom <= room) MapMargins(48, top, bottom)
             else MapMargins(32, top * room / (top + bottom), bottom * room / (top + bottom))
@@ -577,11 +705,23 @@ fun MapScreen(
         map(Modifier.fillMaxSize(), measured)
         val endpoints = ui.selection?.place != null && !ui.searchOpen && ui.tapFor == null
         val panel = ui.selection != null && !ui.searchOpen && ui.tapFor == null
-        Column(Modifier.align(Alignment.TopCenter).padding(12.dp).onHeight { topHeight = it }) {
+        Column(Modifier.align(Alignment.TopCenter).padding(12.dp).onHeight { topHeight = it; if (!expanded) reducedTop = it }) {
             when {
                 ui.tapFor != null -> TapPrompt(ui.tapFor, actions.cancelTap)
-                endpoints -> Endpoints(ui, actions)
+                endpoints -> Endpoints(ui, actions, compact = ui.selection?.route != null && !expanded)
                 else -> SearchField(ui, actions)
+            }
+            // L'accès aux trajets gardés se voit sans avoir à ouvrir la recherche.
+            if (!ui.searchOpen && ui.tapFor == null && ui.selection == null) {
+                AssistChip(
+                    { actions.openSearch(true) },
+                    { Text(tr("Mes trajets", "My routes") + if (ui.saved.isEmpty()) "" else " (${ui.saved.size})") },
+                    Modifier.padding(top = 4.dp).heightIn(min = 40.dp),
+                    leadingIcon = { Glyph(R.drawable.ic_route, null, Modifier.size(18.dp)) },
+                    shape = CircleShape,
+                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    elevation = AssistChipDefaults.assistChipElevation(elevation = 4.dp),
+                )
             }
             if (ui.searchOpen) {
                 Surface(
@@ -621,9 +761,16 @@ fun MapScreen(
                         if (showRecent && !choosingEnd) item {
                             SearchAction(R.drawable.ic_route, tr("Planifier un trajet entre deux points", "Plan a route between two points"), actions.plan)
                         }
-                        if (showRecent && !choosingEnd && ui.saved.isNotEmpty()) {
+                        if (showRecent && !choosingEnd) {
                             item {
                                 Text(tr("Mes trajets", "My routes"), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
+                            }
+                            if (ui.saved.isEmpty()) item {
+                                Text(
+                                    tr("Aucun trajet enregistré. Calculez un itinéraire, puis touchez Enregistrer.", "No saved route yet. Compute a route, then tap Save."),
+                                    Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             items(ui.saved, key = { it.id }) { r ->
                                 SavedRow(r, { actions.openSaved(r) }, { renaming = r }, { deleting = r })
@@ -676,10 +823,16 @@ fun MapScreen(
             ),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), shape = RoundedCornerShape(6.dp),
         ) { Text(ui.style.attribution, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) }
-        if (panel) RoutePanel(
-            ui, ui.selection!!, actions, compact, height * if (compact) 0.58f else 0.62f,
-            Modifier.align(Alignment.BottomCenter).then(Modifier.onHeight { panelHeight = it }),
-        )
+        if (panel) {
+            BackHandler(expanded) { expanded = false }
+            RoutePanel(
+                ui, ui.selection!!, actions, compact, height * if (compact) 0.58f else 0.62f,
+                expanded, { expanded = it },
+                Modifier.align(Alignment.BottomCenter).then(
+                    Modifier.onHeight { panelHeight = it; if (!expanded) reducedPanel = it },
+                ),
+            )
+        }
     }
     ui.choice?.let { LaunchDialog(it, actions) }
     if (choosingStyle) StyleSheet(ui.style, actions.style) { choosingStyle = false }
