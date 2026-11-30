@@ -233,11 +233,17 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
             Modifier.align(Alignment.BottomCenter).then(Modifier.onHeight { panelHeight = it }),
         )
     }
-    if (choosingStyle) ModalBottomSheet({ choosingStyle = false }) {
+    if (choosingStyle) StyleSheet(ui.style, actions.style) { choosingStyle = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StyleSheet(selected: MapStyle, choose: (MapStyle) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismiss) {
         Text("Fond de carte", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
         MapStyle.entries.forEach { style ->
-            SettingRow(style.title, style.summary, onClick = { actions.style(style); choosingStyle = false }) {
-                RadioButton(style == ui.style, null)
+            SettingRow(style.title, style.summary, onClick = { choose(style); onDismiss() }) {
+                RadioButton(style == selected, null)
             }
         }
         Spacer(Modifier.height(24.dp))

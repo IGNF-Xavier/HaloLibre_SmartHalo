@@ -3,21 +3,26 @@ package org.halolibre.app.map
 import android.os.Bundle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.halolibre.core.Geo
 import org.halolibre.core.MapStyle
 import org.halolibre.core.Point
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdate
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
@@ -37,11 +42,20 @@ data class MapContent(
     val destination: Point? = null,
     val position: Point? = null,
     val recenter: Int = 0,
+    val origin: Point? = null,
+    /** Marges du cadrage ; par défaut, elles laissent la place à la recherche et au panneau d'itinéraire. */
+    val margins: MapMargins = MapMargins(48, 110, 320),
+    /** Carte insérée dans un écran : rendu par texture (coins arrondis) et recadrage quand sa taille change. */
+    val inset: Boolean = false,
 )
+
+/** Marges en dp autour du tracé cadré. */
+data class MapMargins(val side: Int, val top: Int, val bottom: Int)
 
 private const val ROUTE = "trajet"
 private const val DESTINATION = "arrivee"
 private const val POSITION = "position"
+private const val ORIGIN = "depart"
 
 private fun Point.geo() = GeoPoint.fromLngLat(lon, lat)
 private fun Point.latLng() = LatLng(lat, lon)
@@ -57,6 +71,7 @@ private fun addOverlays(style: Style) {
     style.addSource(GeoJsonSource(ROUTE))
     style.addSource(GeoJsonSource(DESTINATION))
     style.addSource(GeoJsonSource(POSITION))
+    style.addSource(GeoJsonSource(ORIGIN))
     // Un liseré blanc détache l'itinéraire des photos aériennes comme du plan.
     fun line(id: String, color: String, width: Float) = LineLayer(id, ROUTE).withProperties(
         PropertyFactory.lineColor(color), PropertyFactory.lineWidth(width),
@@ -68,22 +83,30 @@ private fun addOverlays(style: Style) {
         PropertyFactory.circleColor(color), PropertyFactory.circleRadius(radius),
         PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
     )
+    style.addLayer(dot("depart-point", ORIGIN, "#15803D", 8f))
     style.addLayer(dot("arrivee-point", DESTINATION, "#C01F36", 9f))
     style.addLayer(dot("position-point", POSITION, "#2563EB", 7f))
 }
 
 /** Carte MapLibre. Un appui long choisit une destination. */
 @Composable
-fun HaloMap(content: MapContent, onLongPress: (Point) -> Unit, modifier: Modifier = Modifier) {
+fun HaloMap(
+    content: MapContent, onLongPress: (Point) -> Unit, modifier: Modifier = Modifier,
+    onLoaded: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val density = LocalDensity.current
     val longPress by rememberUpdatedState(onLongPress)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var loaded by remember { mutableStateOf<Style?>(null) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val reportLoaded by rememberUpdatedState(onLoaded)
+    LaunchedEffect(loaded) { reportLoaded(loaded != null) }
     val view = remember {
         MapLibre.getInstance(context)
-        MapView(context).apply { onCreate(Bundle()) }
+        val options = MapLibreMapOptions.createFromAttributes(context).textureMode(content.inset)
+        MapView(context, options).apply { onCreate(Bundle()) }
     }
 
     DisposableEffect(lifecycle, view) {
@@ -128,25 +151,38 @@ fun HaloMap(content: MapContent, onLongPress: (Point) -> Unit, modifier: Modifie
         m.setStyle(builder) { addOverlays(it); loaded = it }
     }
 
-    LaunchedEffect(loaded, content.route, content.destination, content.position) {
+    LaunchedEffect(loaded, content.route, content.destination, content.position, content.origin) {
         val style = loaded?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         style.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(lineOf(content.route))
         style.getSourceAs<GeoJsonSource>(DESTINATION)?.setGeoJson(collection(content.destination))
         style.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(collection(content.position))
+        style.getSourceAs<GeoJsonSource>(ORIGIN)?.setGeoJson(collection(content.origin))
     }
 
-    // Cadrage : tout l'itinéraire, à défaut la destination.
-    LaunchedEffect(map, content.route, content.destination) {
+    // Cadrage : tout le tracé, à défaut la destination. La carte doit d'abord avoir une taille.
+    val fitSize = if (content.inset) size else if (size == IntSize.Zero) IntSize.Zero else IntSize(1, 1)
+    LaunchedEffect(map, content.route, content.destination, fitSize) {
         val m = map ?: return@LaunchedEffect
+        if (fitSize == IntSize.Zero) return@LaunchedEffect
+        fun go(update: CameraUpdate) = if (content.inset) m.moveCamera(update) else m.animateCamera(update)
         if (content.route.size >= 2) {
             val bounds = LatLngBounds.Builder().apply { content.route.forEach { include(it.latLng()) } }.build()
+            // Un tracé minuscule donnerait un zoom sans tuiles.
+            val span = Geo.distance(
+                Point(bounds.latitudeSouth, bounds.longitudeWest), Point(bounds.latitudeNorth, bounds.longitudeEast),
+            )
             with(density) {
-                val side = 48.dp.roundToPx()
+                val side = content.margins.side.dp.roundToPx()
                 runCatching {
-                    m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, side, 110.dp.roundToPx(), side, 320.dp.roundToPx()))
+                    go(
+                        if (span < 150) CameraUpdateFactory.newLatLngZoom(bounds.center, 16.0)
+                        else CameraUpdateFactory.newLatLngBounds(
+                            bounds, side, content.margins.top.dp.roundToPx(), side, content.margins.bottom.dp.roundToPx(),
+                        ),
+                    )
                 }
             }
-        } else content.destination?.let { m.animateCamera(CameraUpdateFactory.newLatLngZoom(it.latLng(), 14.0)) }
+        } else content.destination?.let { go(CameraUpdateFactory.newLatLngZoom(it.latLng(), 14.0)) }
     }
 
     var handled by remember { mutableIntStateOf(content.recenter) }
@@ -159,5 +195,5 @@ fun HaloMap(content: MapContent, onLongPress: (Point) -> Unit, modifier: Modifie
         }
     }
 
-    AndroidView({ view }, modifier)
+    AndroidView({ view }, modifier.onSizeChanged { size = it })
 }

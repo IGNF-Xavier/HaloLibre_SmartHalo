@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -15,6 +17,10 @@ import androidx.compose.ui.unit.dp
 import org.halolibre.app.R
 import org.halolibre.app.data.RideSummary
 import org.halolibre.app.health.HealthStatus
+import org.halolibre.app.map.MapContent
+import org.halolibre.app.map.MapMargins
+import org.halolibre.core.MapStyle
+import org.halolibre.core.Point
 import org.halolibre.core.estimateKcal
 
 enum class FileKind { GPX, TCX }
@@ -26,6 +32,9 @@ data class HistoryUi(
     val sending: Boolean = false,
     val weightKg: Int = 0,
     val now: Long = System.currentTimeMillis(),
+    /** Tracé complet de la sortie ouverte ; vide tant qu'il n'est pas lu. */
+    val track: List<Point> = emptyList(),
+    val style: MapStyle = MapStyle.IGN_PLAN,
 )
 
 data class HistoryActions(
@@ -34,12 +43,16 @@ data class HistoryActions(
     val share: (Long, FileKind) -> Unit = { _, _ -> },
     val strava: (Long) -> Unit = {},
     val delete: (Long) -> Unit = {},
+    val style: (MapStyle) -> Unit = {},
 )
 
+/** La carte est fournie par l'appelant : contenu, signal « fond chargé » et mise en page. */
+typealias RideMap = @Composable (MapContent, (Boolean) -> Unit, Modifier) -> Unit
+
 @Composable
-fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = Modifier) {
+fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = Modifier, map: RideMap) {
     val open = ui.rides.firstOrNull { it.id == ui.open }
-    if (open != null) { RideDetail(ui, open, actions, modifier); return }
+    if (open != null) { key(open.id) { RideDetail(ui, open, actions, modifier, map) }; return }
     if (ui.rides.isEmpty()) {
         Column(
             modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center,
@@ -87,18 +100,65 @@ fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = M
 }
 
 @Composable
-private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions, modifier: Modifier) {
+private fun RideTrack(
+    ui: HistoryUi, ride: RideSummary, expanded: Boolean, expand: () -> Unit, chooseStyle: () -> Unit,
+    modifier: Modifier, map: RideMap,
+) {
+    var loaded by remember { mutableStateOf(false) }
+    val track = ui.track.ifEmpty { ride.trace }
+    Surface(modifier, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Box(Modifier.fillMaxSize()) {
+            map(
+                MapContent(
+                    style = ui.style, route = track, origin = track.firstOrNull(), destination = track.lastOrNull(),
+                    margins = MapMargins(32, 32, 56), inset = true,
+                ),
+                { loaded = it }, Modifier.fillMaxSize(),
+            )
+            // Tant que le fond n'est pas là (hors connexion par exemple), le tracé reste visible seul.
+            if (!loaded) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Trace(track, Modifier.fillMaxSize().padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 40.dp), width = 4f)
+            }
+            if (loaded) Surface(
+                Modifier.align(Alignment.BottomStart).padding(8.dp).padding(end = 112.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), shape = RoundedCornerShape(6.dp),
+            ) { Text(ui.style.attribution, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) }
+            Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface)
+                FilledTonalIconButton(chooseStyle, Modifier.size(48.dp), colors = colors) {
+                    Glyph(R.drawable.ic_layers, "Choisir le fond de carte")
+                }
+                FilledTonalIconButton(expand, Modifier.size(48.dp), colors = colors) {
+                    if (expanded) Glyph(R.drawable.ic_shrink, "Réduire la carte")
+                    else Glyph(R.drawable.ic_expand, "Agrandir la carte")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions, modifier: Modifier, map: RideMap) {
     var confirmDelete by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var choosingStyle by remember { mutableStateOf(false) }
+    BackHandler(expanded) { expanded = false }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val mapHeight = (maxHeight * 0.45f).coerceIn(220.dp, 380.dp)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ actions.open(null) }) { Glyph(R.drawable.ic_back, "Revenir à la liste") }
             Text(Format.day(ride.id), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             IconButton({ confirmDelete = true }) { Glyph(R.drawable.ic_delete, "Supprimer la sortie") }
         }
-        Surface(
-            Modifier.fillMaxWidth().height(230.dp).padding(vertical = 8.dp), shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) { Trace(ride.trace, Modifier.fillMaxSize().padding(12.dp), width = 4f) }
+        // La carte reste hors de la zone défilante : on peut la déplacer et zoomer sans faire défiler la page.
+        RideTrack(
+            ui, ride, expanded, { expanded = !expanded }, { choosingStyle = true },
+            Modifier.fillMaxWidth().then(if (expanded) Modifier.weight(1f) else Modifier.height(mapHeight))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            map,
+        )
+        if (!expanded) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
         val s = ride.stats
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Figure("Distance", Format.km(s.distance), "km")
@@ -147,7 +207,10 @@ private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions
             QuietButton("Partager en TCX", { actions.share(ride.id, FileKind.TCX) }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
+        }
     }
+    }
+    if (choosingStyle) StyleSheet(ui.style, actions.style) { choosingStyle = false }
     if (confirmDelete) Confirm(
         "Supprimer cette sortie ?", "Elle sera effacée de HaloLibre. Une copie déjà envoyée à Santé Connect y reste.",
         "Supprimer", danger = true, onDismiss = { confirmDelete = false }, onConfirm = { actions.delete(ride.id) },

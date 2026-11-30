@@ -106,7 +106,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             graph.finished.collect { id ->
                 loadHistory()
-                history = history.copy(open = id)
+                openRide(id)
                 tab = Tab.HISTORY
             }
         }
@@ -431,7 +431,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openRide(id: Long?) { history = history.copy(open = id, weightKg = settings.value.weightKg) }
+    fun openRide(id: Long?) {
+        history = history.copy(open = id, weightKg = settings.value.weightKg, track = emptyList())
+        if (id == null) return
+        viewModelScope.launch {
+            // La liste ne garde qu'un tracé simplifié : la carte a besoin de tous les points.
+            val track = withContext(Dispatchers.IO) {
+                runCatching { graph.rides.load(id).samples.map { it.fix.point } }.getOrDefault(emptyList())
+            }
+            if (history.open == id) history = history.copy(track = track)
+        }
+    }
 
     fun deleteRide(id: Long) {
         graph.rides.delete(id)

@@ -69,3 +69,5 @@ Pour diffuser l'application, joignez l'APK à une « Release » GitHub plutôt q
 ## Si l'installation de l'APK est bloquée
 
 Google Play Protect peut, sur certains marchés, [bloquer l'installation d'un APK hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare l'accès aux notifications. La variante `-PsansAlertes` ne le déclare pas ; elle perd les alertes d'appels et de messages. Les deux variantes ont le même identifiant et la même signature : l'une s'installe par-dessus l'autre.
+
+Pour garder les alertes, on peut essayer d'installer l'APK complet depuis un ordinateur avec [ADB](https://developer.android.com/tools/releases/platform-tools) : `adb install -r HaloLibre-0.1.1.apk`. Ce n'est pas garanti sur tous les téléphones. Si Android grise ensuite l'accès aux notifications, voir [les paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr).

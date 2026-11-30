@@ -21,8 +21,8 @@ android {
         applicationId = "org.halolibre.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = if (phoneAlerts) "0.1.0" else "0.1.0-sans-alertes"
+        versionCode = 2
+        versionName = if (phoneAlerts) "0.1.1" else "0.1.1-sans-alertes"
         buildConfigField("boolean", "PHONE_ALERTS", "$phoneAlerts")
         // Processeurs des téléphones ; retirez ce filtre pour un émulateur x86.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

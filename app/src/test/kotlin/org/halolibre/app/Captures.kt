@@ -4,18 +4,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.halolibre.app.ble.DeviceInfo
 import org.halolibre.app.ble.Found
 import org.halolibre.app.ble.LinkState
 import org.halolibre.app.data.Prefs
 import org.halolibre.app.data.RideSummary
+import org.halolibre.app.map.MapContent
+import org.junit.Assert.assertEquals
 import org.halolibre.app.ride.Guide
 import org.halolibre.app.ride.RideState
 import org.halolibre.app.ui.*
@@ -93,11 +98,33 @@ class Captures {
     }
 
     @Test fun sorties() = shot("06-sorties", Tab.HISTORY) {
-        HistoryScreen(HistoryUi(rides, now = moment + 3_600_000), HistoryActions(), it)
+        HistoryScreen(HistoryUi(rides, now = moment + 3_600_000), HistoryActions(), it) { _, _, m -> fakeMap(m) }
     }
 
     @Test fun sortieDetail() = shot("07-sortie-nuit", Tab.HISTORY, dark = true) {
-        HistoryScreen(HistoryUi(rides, open = moment, weightKg = 70, now = moment), HistoryActions(), it)
+        HistoryScreen(HistoryUi(rides, open = moment, weightKg = 70, now = moment), HistoryActions(), it) { _, _, m -> fakeMap(m) }
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
+    @Test fun sortieCarte() {
+        // Le faux fond se déclare chargé : on vérifie la mise en page avec la carte en place.
+        var shown: MapContent? = null
+        shot("15-sortie-carte", Tab.HISTORY) {
+            HistoryScreen(HistoryUi(rides, open = moment, now = moment, track = trace), HistoryActions(), it) { content, onLoaded, m ->
+                shown = content
+                LaunchedEffect(Unit) { onLoaded(true) }
+                fakeMap(m)
+            }
+        }
+        assertEquals(trace, shown!!.route)
+        assertEquals(trace.first(), shown!!.origin)
+        assertEquals(trace.last(), shown!!.destination)
+        rule.onNodeWithContentDescription("Agrandir la carte").performClick()
+        rule.onNodeWithText("Renvoyer vers Santé Connect").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Réduire la carte").performClick()
+        rule.onNodeWithText("Renvoyer vers Santé Connect").assertExists()
+        rule.onNodeWithContentDescription("Choisir le fond de carte").performClick()
+        rule.onNodeWithText("Aérien et routes").assertExists()
     }
 
     private fun deviceUi(link: LinkState) = DeviceUi(

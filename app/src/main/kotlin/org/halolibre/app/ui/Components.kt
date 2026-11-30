@@ -245,7 +245,8 @@ fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
 /** Dessin d'un trajet, nord en haut. */
 @Composable
 fun Trace(points: List<Point>, modifier: Modifier, color: Color = MaterialTheme.colorScheme.primary, width: Float = 3f) {
-    val end = LocalSignal.current.turn
+    val start = LocalSignal.current.turn
+    val end = MaterialTheme.colorScheme.error
     Canvas(modifier) {
         if (points.size < 2) return@Canvas
         val k = cos(Math.toRadians(points.first().lat))
@@ -263,7 +264,7 @@ fun Trace(points: List<Point>, modifier: Modifier, color: Color = MaterialTheme.
             for (i in 1 until points.size) lineTo(at(i).x, at(i).y)
         }
         drawPath(path, color, style = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, (width * 1.4f).dp.toPx(), at(0))
+        drawCircle(start, (width * 1.4f).dp.toPx(), at(0))
         drawCircle(end, (width * 1.4f).dp.toPx(), at(points.lastIndex))
     }
 }

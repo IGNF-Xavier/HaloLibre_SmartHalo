@@ -103,13 +103,13 @@ fun AppScreen(model: AppModel, platform: Platform) {
                 )
             }
             Tab.HISTORY -> HistoryScreen(
-                model.history,
+                model.history.copy(style = model.map.style),
                 HistoryActions(
                     open = model::openRide, sendHealth = platform.sendHealth, share = platform.shareRide,
-                    strava = platform.strava, delete = model::deleteRide,
+                    strava = platform.strava, delete = model::deleteRide, style = model::mapStyle,
                 ),
                 modifier,
-            )
+            ) { content, onLoaded, mapModifier -> HaloMap(content, {}, mapModifier, onLoaded) }
             Tab.DEVICE -> DeviceScreen(
                 DeviceUi(
                     link = link, prefs = prefs, device = device, alarm = model.alarm, alarmCode = model.alarmCode,

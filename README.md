@@ -22,6 +22,7 @@ Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anne
 - **Rouler** : vitesse, distance, durée, moyenne, objectif ; enregistrement écran éteint ; l'anneau affiche la vitesse ou l'objectif.
 - **Carte** : suggestions d'adresses pendant la frappe en France (Géoplateforme), recherche mondiale sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
 - **Fonds de carte** : Plan IGN, photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
+- **Sorties sur la carte** : tracé complet, départ en vert, arrivée en rouge, carte à agrandir. Sans fond disponible, le tracé reste affiché seul.
 - **Sorties** : historique, tracé, statistiques, envoi vers Santé Connect, export GPX et TCX.
 - **SmartHalo** : éclairage (manuel ou à la nuit), luminosité de l'anneau, alarme et code tactile, mot de passe, nom, sons, boussole, mode transport, extinction, dernier stationnement.
 - **Alertes** d'appels et de messages sur l'anneau pendant une sortie.
@@ -124,6 +125,7 @@ Hors connexion, le guidage sur un itinéraire déjà calculé ou importé contin
 - [ ] Tapotements : vérifier que « Dernier rythme reçu » s'affiche (**jamais essayé sur un appareil réel**, la page web de prototype ne les écoutait pas)
 - [ ] Double appui réattribué : le feu ne doit plus réagir ; puis retour aux réglages d'origine
 - [ ] Les trois fonds de carte, appui long, position, tracé de l'itinéraire
+- [ ] Tracé d'une sortie sur la carte : cadrage, agrandissement, changement de fond, mode avion
 - [ ] Sortie courte écran éteint : distance comparée à une référence, absence de coupure par l'économie de batterie
 - [ ] Guidage : flèches de l'anneau à l'approche d'un virage, sortie volontaire du trajet
 - [ ] Mode boussole
