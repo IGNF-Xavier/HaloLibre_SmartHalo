@@ -33,7 +33,7 @@ object Gatt {
 object Frames {
     /** Découpe un message en blocs de 20 octets (le dernier est complété par des zéros). */
     fun chunks(data: ByteArray): List<ByteArray> {
-        require(data.size in 1..Gatt.MAX_MESSAGE) { "message de ${data.size} octets" }
+        require(data.size in 1..Gatt.MAX_MESSAGE) { tr("message de ${data.size} octets", "${data.size}-byte message") }
         return (data.indices step Gatt.CHUNK).map { start ->
             data.copyOfRange(start, minOf(start + Gatt.CHUNK, data.size)).copyOf(Gatt.CHUNK)
         }

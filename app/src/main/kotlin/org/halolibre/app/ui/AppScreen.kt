@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -14,10 +15,10 @@ import org.halolibre.app.Tab
 import org.halolibre.app.map.HaloMap
 import org.halolibre.app.map.MapContent
 
-private val TABS = listOf(
-    Triple(Tab.RIDE, "Rouler", R.drawable.ic_ring),
-    Triple(Tab.MAP, "Carte", R.drawable.ic_map),
-    Triple(Tab.HISTORY, "Sorties", R.drawable.ic_history),
+private fun tabs() = listOf(
+    Triple(Tab.RIDE, tr("Rouler", "Ride"), R.drawable.ic_ring),
+    Triple(Tab.MAP, tr("Carte", "Map"), R.drawable.ic_map),
+    Triple(Tab.HISTORY, tr("Sorties", "Rides"), R.drawable.ic_history),
     Triple(Tab.DEVICE, "SmartHalo", R.drawable.ic_tune),
 )
 
@@ -28,7 +29,7 @@ fun AppFrame(tab: Tab, onTab: (Tab) -> Unit, snackbar: SnackbarHostState, conten
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                TABS.forEach { (value, label, icon) ->
+                tabs().forEach { (value, label, icon) ->
                     NavigationBarItem(
                         selected = tab == value, onClick = { onTab(value) },
                         icon = { Glyph(icon, null) }, label = { Text(label, maxLines = 1) },

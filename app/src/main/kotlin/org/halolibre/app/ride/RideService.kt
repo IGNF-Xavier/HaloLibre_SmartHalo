@@ -1,5 +1,6 @@
 package org.halolibre.app.ride
 
+import org.halolibre.core.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -52,12 +53,12 @@ class RideService : Service(), LocationListener {
 
     private fun notification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Sortie en cours", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Sortie en cours", "Ride in progress"), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_ring)
-            .setContentTitle("Sortie en cours")
-            .setContentText("HaloLibre enregistre le trajet et pilote le SmartHalo.")
+            .setContentTitle(tr("Sortie en cours", "Ride in progress"))
+            .setContentText(tr("HaloLibre enregistre le trajet et pilote le SmartHalo.", "HaloLibre is recording the ride and driving the SmartHalo."))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

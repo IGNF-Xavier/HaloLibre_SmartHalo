@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,32 +9,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private val TOPICS = listOf(
-    "Pas de compte" to "HaloLibre n'a ni serveur, ni publicité, ni mesure d'audience. Vos sorties restent sur le téléphone " +
-        "tant que vous ne les exportez pas.",
-    "Santé Connect" to "L'application écrit vos sorties : séance de vélo, tracé, distance, vitesse, dénivelé et, si vous avez " +
-        "indiqué votre poids, une estimation des calories. Elle ne lit aucune donnée de santé.",
-    "Recherche d'adresses" to "Le texte saisi est envoyé à la Géoplateforme (IGN), avec votre position arrondie à environ 1 km " +
-        "pour classer les résultats. Le bouton « Chercher hors de France » l'envoie au service Nominatim d'OpenStreetMap.",
-    "Itinéraires" to "Les points de départ et d'arrivée sont envoyés au serveur de calcul de l'association FOSSGIS " +
+private fun topics() = listOf(
+    tr("Pas de compte", "No account") to tr("HaloLibre n'a ni serveur, ni publicité, ni mesure d'audience. Vos sorties restent sur le téléphone ", "HaloLibre has no server, no ads and no analytics. Your rides stay on the phone ") +
+        tr("tant que vous ne les exportez pas.", "until you export them."),
+    tr("Santé Connect", "Health Connect") to tr("L'application écrit vos sorties : séance de vélo, tracé, distance, vitesse, dénivelé et, si vous avez ", "The app writes your rides: cycling session, route, distance, speed, elevation gain and, if you have ") +
+        tr("indiqué votre poids, une estimation des calories. Elle ne lit aucune donnée de santé.", "entered your weight, a calorie estimate. It reads no health data."),
+    tr("Recherche d'adresses", "Address search") to tr("Le texte saisi est envoyé à la Géoplateforme (IGN), avec votre position arrondie à environ 1 km ", "What you type is sent to Géoplateforme (IGN, France), with your position rounded to about 1 km, ") +
+        tr("pour classer les résultats. Le bouton « Chercher hors de France » l'envoie au service Nominatim d'OpenStreetMap.", "to rank the results. The “Search outside France” button sends it to OpenStreetMap's Nominatim service."),
+    tr("Itinéraires", "Routes") to tr("Les points de départ et d'arrivée sont envoyés au serveur de calcul de l'association FOSSGIS ", "Start and destination are sent to the routing server run by the FOSSGIS association ") +
         "(routing.openstreetmap.de).",
-    "Fonds de carte" to "Les zones affichées sont demandées à l'IGN ou à OpenFreeMap, selon le fond choisi.",
-    "Notifications du téléphone" to "Si vous activez les alertes, seule la catégorie de la notification (appel ou message) est " +
-        "lue. Son contenu et son expéditeur ne le sont pas.",
-    "Mot de passe et code d'alarme" to "Ils sont enregistrés chiffrés sur ce téléphone.",
+    tr("Fonds de carte", "Base maps") to tr("Les zones affichées sont demandées à l'IGN ou à OpenFreeMap, selon le fond choisi.", "The areas on screen are requested from IGN or OpenFreeMap, depending on the base map."),
+    tr("Notifications du téléphone", "Phone notifications") to tr("Si vous activez les alertes, seule la catégorie de la notification (appel ou message) est ", "If you turn alerts on, only the notification category (call or message) is ") +
+        tr("lue. Son contenu et son expéditeur ne le sont pas.", "read. Its content and sender are not."),
+    tr("Mot de passe et code d'alarme", "Password and alarm code") to tr("Ils sont enregistrés chiffrés sur ce téléphone.", "They are stored encrypted on this phone."),
 )
 
 @Composable
 fun PrivacyScreen(onClose: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Ce que l'application transmet", style = MaterialTheme.typography.headlineMedium)
-            TOPICS.forEach { (title, text) ->
+            Text(tr("Ce que l'application transmet", "What the app sends"), style = MaterialTheme.typography.headlineMedium)
+            topics().forEach { (title, text) ->
                 Text(title, Modifier.padding(top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
                 Text(text, style = MaterialTheme.typography.bodyLarge)
             }
             Spacer(Modifier.height(24.dp))
-            BigButton("Fermer", onClose)
+            BigButton(tr("Fermer", "Close"), onClose)
         }
     }
 }

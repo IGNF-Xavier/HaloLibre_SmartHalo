@@ -6,7 +6,7 @@ import kotlin.math.abs
 data class Maneuver(val at: Double, val angle: Int, val label: String)
 
 class Route(val points: List<Point>, maneuvers: List<Maneuver>? = null, val name: String = "") {
-    init { require(points.size >= 2) { "un itinéraire compte au moins deux points" } }
+    init { require(points.size >= 2) { tr("un itinéraire compte au moins deux points", "a route needs at least two points") } }
 
     val cumulative: DoubleArray = DoubleArray(points.size).also {
         for (i in 1 until points.size) it[i] = it[i - 1] + Geo.distance(points[i - 1], points[i])
@@ -61,13 +61,13 @@ class Route(val points: List<Point>, maneuvers: List<Maneuver>? = null, val name
 
     companion object {
         fun turnLabel(angle: Int): String {
-            val side = if (angle >= 0) "à droite" else "à gauche"
+            val side = if (angle >= 0) tr("à droite", "right") else tr("à gauche", "left")
             return when (abs(angle)) {
-                in 0..19 -> "Tout droit"
-                in 20..59 -> "Légèrement $side"
-                in 60..134 -> "Tournez $side"
-                in 135..169 -> "Virage serré $side"
-                else -> "Faites demi-tour"
+                in 0..19 -> tr("Tout droit", "Straight on")
+                in 20..59 -> tr("Légèrement $side", "Slight $side")
+                in 60..134 -> tr("Tournez $side", "Turn $side")
+                in 135..169 -> tr("Virage serré $side", "Sharp $side")
+                else -> tr("Faites demi-tour", "Make a U-turn")
             }
         }
     }

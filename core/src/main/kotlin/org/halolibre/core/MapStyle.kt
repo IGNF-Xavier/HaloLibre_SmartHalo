@@ -2,24 +2,32 @@ package org.halolibre.core
 
 /** Fonds de carte proposés. Un fond est soit une adresse de style, soit un style décrit en JSON. */
 enum class MapStyle(
-    val title: String, val summary: String, val attribution: String, val url: String?, private val rasters: List<Raster>,
+    private val titles: Pair<String, String>, private val summaries: Pair<String, String>,
+    private val credits: Pair<String, String>, val url: String?, private val rasters: List<Raster>,
 ) {
     IGN_PLAN(
-        "Plan IGN", "La carte de l'IGN. Détaillée sur la France.", "© IGN Géoplateforme",
+        "Plan IGN" to "Plan IGN", "La carte de l'IGN. Détaillée sur la France." to "The French national map. Detailed over France.",
+        "© IGN Géoplateforme" to "© IGN Géoplateforme",
         "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json", emptyList(),
     ),
     IGN_ORTHO(
-        "Aérien et routes", "Photos aériennes de l'IGN avec les routes et leurs noms.", "© IGN Géoplateforme", null,
+        "Aérien et routes" to "Aerial and roads",
+        "Photos aériennes de l'IGN avec les routes et leurs noms." to "IGN aerial imagery with roads and their names. France.",
+        "© IGN Géoplateforme" to "© IGN Géoplateforme", null,
         listOf(
             Raster("ortho", "ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg", 0, 19),
             Raster("routes", "TRANSPORTNETWORKS.ROADS", "image/png", 6, 18),
         ),
     ),
     OPEN_FREE_MAP(
-        "OpenFreeMap", "Carte OpenStreetMap, pour le monde entier.",
-        "© contributeurs OpenStreetMap, OpenMapTiles, OpenFreeMap",
+        "OpenFreeMap" to "OpenFreeMap", "Carte OpenStreetMap, pour le monde entier." to "OpenStreetMap-based map, worldwide.",
+        "© contributeurs OpenStreetMap, OpenMapTiles, OpenFreeMap" to "© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap",
         "https://tiles.openfreemap.org/styles/liberty", emptyList(),
     );
+
+    val title get() = tr(titles.first, titles.second)
+    val summary get() = tr(summaries.first, summaries.second)
+    val attribution get() = tr(credits.first, credits.second)
 
     class Raster(val id: String, val layer: String, val format: String, val minZoom: Int, val maxZoom: Int) {
         val tiles = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=$layer" +

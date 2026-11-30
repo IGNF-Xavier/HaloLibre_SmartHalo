@@ -14,6 +14,9 @@ import org.halolibre.core.Fix
 import org.halolibre.core.Point
 import org.halolibre.core.Route
 import org.halolibre.core.TapAction
+import org.halolibre.core.Lang
+import org.robolectric.annotation.GraphicsMode
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -98,5 +101,23 @@ class DemarrageTest {
         rule.onNodeWithText("SmartHalo").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Chercher mon SmartHalo").assertExists()
+    }
+}
+
+/** Sur un téléphone ni en français ni en anglais, l'application s'affiche en anglais. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "de-rDE-w393dp-h851dp-440dpi")
+class DemarrageAnglaisTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @After fun francais() = Lang.use("fr")
+
+    @Test fun `l'application s'affiche en anglais`() {
+        rule.onNodeWithText("Start a ride").assertExists()
+        rule.onNodeWithText("Rides").performClick()
+        rule.onNodeWithText("No rides yet").assertExists()
+        rule.onNodeWithText("SmartHalo").performClick()
+        rule.onNodeWithText("Find my SmartHalo").assertExists()
     }
 }

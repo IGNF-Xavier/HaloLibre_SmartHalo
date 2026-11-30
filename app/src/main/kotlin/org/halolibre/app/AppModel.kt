@@ -1,5 +1,6 @@
 package org.halolibre.app
 
+import org.halolibre.core.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
@@ -33,6 +34,7 @@ import org.halolibre.app.health.HealthStatus
 import org.halolibre.app.ride.Guide
 import org.halolibre.app.ride.GuideMode
 import org.halolibre.app.ui.FileKind
+import org.halolibre.app.ui.Format
 import org.halolibre.app.ui.HistoryUi
 import org.halolibre.app.ui.MapUi
 import org.halolibre.app.ui.Selection
@@ -152,10 +154,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Commande demandée par un bouton : un échec doit se voir. */
     private fun command(done: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
-            if (!halo.ready) { say("Connectez d'abord le SmartHalo."); return@launch }
+            if (!halo.ready) { say(tr("Connectez d'abord le SmartHalo.", "Connect the SmartHalo first.")); return@launch }
             runCatching { block() }
                 .onSuccess { done?.let(::say); refreshDevice() }
-                .onFailure { say("Le SmartHalo n'a pas accepté la commande. Réessayez près de l'appareil.") }
+                .onFailure { say(tr("Le SmartHalo n'a pas accepté la commande. Réessayez près de l'appareil.", "The SmartHalo did not accept the command. Try again close to the device.")) }
         }
     }
 
@@ -177,12 +179,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (halo.ready) command { halo.client.call(Commands.brightness(percent)) }
     }
 
-    fun armAlarm(armed: Boolean) = command(if (armed) "Alarme armée." else "Alarme désarmée.") { halo.client.alarmArm(armed) }
+    fun armAlarm(armed: Boolean) = command(if (armed) tr("Alarme armée.", "Alarm armed.") else tr("Alarme désarmée.", "Alarm disarmed.")) { halo.client.alarmArm(armed) }
 
     private fun readAlarmCode() = graph.secrets.get(SecretStore.ALARM_CODE)?.takeIf { it.size == 5 }?.map { it.toInt() == 1 }
 
     /** L'appareil remplace le code à chaque réglage : on renvoie toujours le code choisi. */
-    fun saveAlarm(mode: AlarmMode, quick: Boolean, code: List<Boolean>?) = command("Alarme enregistrée.") {
+    fun saveAlarm(mode: AlarmMode, quick: Boolean, code: List<Boolean>?) = command(tr("Alarme enregistrée.", "Alarm saved.")) {
         halo.client.alarmConfigure(code, mode, quick)
         graph.secrets.put(SecretStore.ALARM_CODE, code?.let { c -> ByteArray(c.size) { if (c[it]) 1 else 0 } })
         alarmCode = code
@@ -194,14 +196,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         halo.client.call(Commands.playSound(100, listOf(Note(1568, 180), Note(1047, 180)), repeat = 5))
     }
 
-    fun rename(name: String) = command("Nom enregistré.") { halo.client.call(Commands.setName(name)) }
+    fun rename(name: String) = command(tr("Nom enregistré.", "Name saved.")) { halo.client.call(Commands.setName(name)) }
 
     fun touchSounds(on: Boolean) {
         settings.update { it.copy(touchSounds = on) }
         if (halo.ready) command { halo.client.call(Commands.touchSound(Graph.TOUCH_VOLUME, on)) }
     }
 
-    fun calibrate() = command("Calibrage lancé : faites tourner le vélo sur lui-même.") {
+    fun calibrate() = command(tr("Calibrage lancé : faites tourner le vélo sur lui-même.", "Calibration started: turn the bike around on itself.")) {
         halo.client.call(Commands.calibrateCompass())
     }
 
@@ -216,13 +218,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun testRing() = command { halo.client.call(Commands.logo()) }
 
-    fun setPassword(text: String) = command("Mot de passe enregistré.") {
+    fun setPassword(text: String) = command(tr("Mot de passe enregistré.", "Password saved.")) {
         val bytes = HaloCrypto.passwordBytes(text)
         halo.client.setPassword(bytes)
         graph.secrets.put(SecretStore.PASSWORD, bytes)
     }
 
-    fun removePassword() = command("Mot de passe retiré.") {
+    fun removePassword() = command(tr("Mot de passe retiré.", "Password removed.")) {
         halo.client.setPassword(ByteArray(0))
         graph.secrets.put(SecretStore.PASSWORD, null)
         graph.secrets.put(SecretStore.ALARM_CODE, null)
@@ -233,8 +235,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun resetForgottenPassword() {
         viewModelScope.launch {
             runCatching { halo.resetForgottenPassword() }
-                .onSuccess { say("Mot de passe effacé. Redémarrez complètement le SmartHalo, puis reconnectez-vous.") }
-                .onFailure { say("Effacement impossible. Reconnectez-vous et réessayez sans attendre.") }
+                .onSuccess { say(tr("Mot de passe effacé. Redémarrez complètement le SmartHalo, puis reconnectez-vous.", "Password erased. Fully restart the SmartHalo, then reconnect.")) }
+                .onFailure { say(tr("Effacement impossible. Reconnectez-vous et réessayez sans attendre.", "Could not erase it. Reconnect and try again right away.")) }
             halo.disconnect()
         }
     }
@@ -270,7 +272,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val at = currentPosition()
             if (move) {
-                if (at == null) say("Position introuvable. Activez la localisation du téléphone.") else recenter++
+                if (at == null) say(tr("Position introuvable. Activez la localisation du téléphone.", "Position not found. Turn on location on your phone.")) else recenter++
             }
         }
     }
@@ -291,12 +293,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val found = Online.parseCompletion(Http.get(Online.completionUrl(text, coarse(position))))
                 map.copy(
                     results = found, searching = false,
-                    searchNote = if (found.isEmpty()) "Aucun résultat en France." else null,
+                    searchNote = if (found.isEmpty()) tr("Aucun résultat en France.", "No results in France.") else null,
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                map.copy(results = emptyList(), searching = false, searchNote = "Recherche impossible. Vérifiez la connexion Internet.")
+                map.copy(results = emptyList(), searching = false, searchNote = tr("Recherche impossible. Vérifiez la connexion Internet.", "Search failed. Check your Internet connection."))
             }
         }
     }
@@ -311,13 +313,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val found = Online.parsePlaces(Http.get(Online.searchUrl(text, coarse(position))))
                 map.copy(
                     results = found, searching = false,
-                    searchNote = if (found.isEmpty()) "Aucun résultat. Précisez la ville ou le pays."
-                    else "Résultats © contributeurs OpenStreetMap",
+                    searchNote = if (found.isEmpty()) tr("Aucun résultat. Précisez la ville ou le pays.", "No results. Add the city or country.")
+                    else tr("Résultats © contributeurs OpenStreetMap", "Results © OpenStreetMap contributors"),
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                map.copy(searching = false, searchNote = "Recherche impossible. Vérifiez la connexion Internet.")
+                map.copy(searching = false, searchNote = tr("Recherche impossible. Vérifiez la connexion Internet.", "Search failed. Check your Internet connection."))
             }
         }
     }
@@ -334,12 +336,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pickPoint(point: Point) =
-        pick(Place(DROPPED_PIN, point, String.format(Locale.FRANCE, "%.5f ; %.5f", point.lat, point.lon)))
+        pick(Place(DROPPED_PIN, point, String.format(Format.locale, tr("%.5f ; %.5f", "%.5f, %.5f"), point.lat, point.lon)))
 
     fun showParked() {
         val at = settings.value.parked ?: return
         tab = Tab.MAP
-        pick(Place(PARKED, at, "Dernier stationnement enregistré"))
+        pick(Place(PARKED, at, tr("Dernier stationnement enregistré", "Last saved parking spot")))
     }
 
     private fun computeRoute(place: Place) {
@@ -348,14 +350,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val base = Selection(place.title, place.detail, place)
             val from = currentPosition()
             val result = if (from == null) {
-                base.copy(problem = "Position de départ introuvable. Autorisez et activez la localisation.")
+                base.copy(problem = tr("Position de départ introuvable. Autorisez et activez la localisation.", "Starting position not found. Allow and turn on location."))
             } else try {
                 val json = Http.get(Online.routeUrl(from, place.point, settings.value.routeServer))
                 base.copy(route = Online.parseRoute(json, place.title))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                base.copy(problem = "Itinéraire impossible à calculer. Vérifiez la connexion, ou suivez la boussole.")
+                base.copy(problem = tr("Itinéraire impossible à calculer. Vérifiez la connexion, ou suivez la boussole.", "Could not compute a route. Check your connection, or follow the compass."))
             }
             map = map.copy(selection = result)
         }
@@ -407,14 +409,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }.onSuccess { route ->
                 map = map.copy(
                     searchOpen = false,
-                    selection = Selection(route.name.ifBlank { "Trajet importé" }, "Fichier GPX", route = route),
+                    selection = Selection(route.name.ifBlank { tr("Trajet importé", "Imported route") }, tr("Fichier GPX", "GPX file"), route = route),
                 )
                 tab = Tab.MAP
-            }.onFailure { say("Ce fichier n'a pas pu être lu. Choisissez un fichier GPX contenant une trace ou un itinéraire.") }
+            }.onFailure { say(tr("Ce fichier n'a pas pu être lu. Choisissez un fichier GPX contenant une trace ou un itinéraire.", "This file could not be read. Choose a GPX file containing a track or a route.")) }
         }
     }
 
-    private fun fileName(text: String) = text.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(50).ifEmpty { "trajet" }
+    private fun fileName(text: String) = text.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(50).ifEmpty { tr("trajet", "route") }
 
     fun routeFile(): ExportFile? {
         val route = map.selection?.route ?: return null
@@ -456,8 +458,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 graph.health.send(id, withContext(Dispatchers.IO) { graph.rides.load(id) }, settings.value.weightKg)
                 graph.rides.markSent(id)
-            }.onSuccess { say("Sortie envoyée à Santé Connect.") }
-                .onFailure { say("Envoi impossible. Vérifiez les autorisations de Santé Connect.") }
+            }.onSuccess { say(tr("Sortie envoyée à Santé Connect.", "Ride sent to Health Connect.")) }
+                .onFailure { say(tr("Envoi impossible. Vérifiez les autorisations de Santé Connect.", "Could not send. Check Health Connect permissions.")) }
             history = history.copy(sending = false)
             loadHistory()
         }
@@ -467,9 +469,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val ride = graph.rides.load(id)
         val stamp = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.ROOT).format(Date(id))
         when (kind) {
-            FileKind.GPX -> ExportFile("sortie-$stamp.gpx", GPX_TYPE, Export.gpx(ride.samples))
+            FileKind.GPX -> ExportFile(tr("sortie-$stamp.gpx", "ride-$stamp.gpx"), GPX_TYPE, Export.gpx(ride.samples))
             FileKind.TCX -> ExportFile(
-                "sortie-$stamp.tcx", "application/vnd.garmin.tcx+xml",
+                tr("sortie-$stamp.tcx", "ride-$stamp.tcx"), "application/vnd.garmin.tcx+xml",
                 Export.tcx(ride.samples, ride.stats, estimateKcal(ride.stats, settings.value.weightKg.toDouble())?.toInt() ?: 0),
             )
         }
@@ -477,7 +479,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val GPX_TYPE = "application/gpx+xml"
-        private const val DROPPED_PIN = "Point choisi sur la carte"
-        private const val PARKED = "Votre vélo"
+        private val DROPPED_PIN get() = tr("Point choisi sur la carte", "Point picked on the map")
+        private val PARKED get() = tr("Votre vélo", "Your bike")
     }
 }

@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import org.halolibre.app.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -105,58 +106,58 @@ private fun Connection(ui: DeviceUi, actions: DeviceActions) {
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         when (val link = ui.link) {
             is LinkState.Off -> {
-                HaloDial(Ring.Off, "SmartHalo non connecté", Modifier.size(150.dp).align(Alignment.CenterHorizontally)) {
+                HaloDial(Ring.Off, tr("SmartHalo non connecté", "SmartHalo not connected"), Modifier.size(150.dp).align(Alignment.CenterHorizontally)) {
                     Glyph(R.drawable.ic_ring, null, Modifier.size(38.dp), MaterialTheme.colorScheme.outline)
                 }
                 Text(
-                    link.problem ?: "Gardez le SmartHalo près du téléphone et touchez-le pour le réveiller.",
+                    link.problem ?: tr("Gardez le SmartHalo près du téléphone et touchez-le pour le réveiller.", "Keep the SmartHalo near the phone and tap it to wake it up."),
                     Modifier.fillMaxWidth().padding(vertical = 16.dp), textAlign = TextAlign.Center,
                     color = if (link.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (ui.hasSavedDevice) {
-                    BigButton("Reconnecter mon SmartHalo", actions.reconnect)
-                    TextButton(actions.search, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text("Chercher un autre appareil") }
-                } else BigButton("Chercher mon SmartHalo", actions.search, icon = R.drawable.ic_search)
+                    BigButton(tr("Reconnecter mon SmartHalo", "Reconnect my SmartHalo"), actions.reconnect)
+                    TextButton(actions.search, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) { Text(tr("Chercher un autre appareil", "Look for another device")) }
+                } else BigButton(tr("Chercher mon SmartHalo", "Find my SmartHalo"), actions.search, icon = R.drawable.ic_search)
             }
             is LinkState.Searching -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                Text(if (link.found.isEmpty()) "Recherche en cours. Touchez le SmartHalo." else "Choisissez votre appareil.")
+                Text(if (link.found.isEmpty()) tr("Recherche en cours. Touchez le SmartHalo.", "Searching. Tap the SmartHalo.") else tr("Choisissez votre appareil.", "Choose your device."))
                 link.found.forEach { f ->
                     Surface(
                         { actions.connect(f.address) }, Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) { SettingRow(f.name, if (f.rssi > -65) "Tout près" else if (f.rssi > -80) "À portée" else "Signal faible") }
+                    ) { SettingRow(f.name, if (f.rssi > -65) tr("Tout près", "Very close") else if (f.rssi > -80) tr("À portée", "In range") else tr("Signal faible", "Weak signal")) }
                 }
-                TextButton(actions.disconnect, Modifier.heightIn(min = 48.dp)) { Text("Arrêter la recherche") }
+                TextButton(actions.disconnect, Modifier.heightIn(min = 48.dp)) { Text(tr("Arrêter la recherche", "Stop searching")) }
             }
             is LinkState.Connecting -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 16.dp))
                 Text("${link.step}…")
-                TextButton(actions.disconnect, Modifier.heightIn(min = 48.dp)) { Text("Annuler") }
+                TextButton(actions.disconnect, Modifier.heightIn(min = 48.dp)) { Text(tr("Annuler", "Cancel")) }
             }
             is LinkState.NeedPassword -> {
-                Text("Ce SmartHalo est protégé", style = MaterialTheme.typography.titleLarge)
-                Text("Vous avez une minute pour saisir le mot de passe avant que l'appareil coupe la liaison.", Modifier.padding(vertical = 8.dp))
+                Text(tr("Ce SmartHalo est protégé", "This SmartHalo is protected"), style = MaterialTheme.typography.titleLarge)
+                Text(tr("Vous avez une minute pour saisir le mot de passe avant que l'appareil coupe la liaison.", "You have one minute to enter the password before the device drops the connection."), Modifier.padding(vertical = 8.dp))
                 OutlinedTextField(
-                    typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Mot de passe") }, singleLine = true,
+                    typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text(tr("Mot de passe", "Password")) }, singleLine = true,
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     isError = link.rejected,
-                    supportingText = if (link.rejected) ({ Text("Mot de passe refusé.") }) else null,
-                    trailingIcon = { TextButton({ visible = !visible }) { Text(if (visible) "Masquer" else "Voir") } },
+                    supportingText = if (link.rejected) ({ Text(tr("Mot de passe refusé.", "Wrong password.")) }) else null,
+                    trailingIcon = { TextButton({ visible = !visible }) { Text(if (visible) tr("Masquer", "Hide") else tr("Voir", "Show")) } },
                 )
                 Spacer(Modifier.height(10.dp))
-                BigButton("Se connecter", { actions.password(typed.trim()); typed = "" }, enabled = typed.isNotBlank())
-                TextButton({ confirmReset = true }, Modifier.heightIn(min = 48.dp)) { Text("J'ai oublié le mot de passe") }
+                BigButton(tr("Se connecter", "Connect"), { actions.password(typed.trim()); typed = "" }, enabled = typed.isNotBlank())
+                TextButton({ confirmReset = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("J'ai oublié le mot de passe", "I forgot the password")) }
             }
             is LinkState.Ready -> Unit
         }
     }
     if (confirmReset) Confirm(
-        "Effacer le mot de passe oublié ?",
-        "Cette fonction est prévue par le fabricant. Après l'effacement, redémarrez le SmartHalo : jusque-là il demande encore " +
-            "l'ancien mot de passe. Attention, toute personne à portée Bluetooth peut en faire autant.",
-        "Effacer", danger = true, onDismiss = { confirmReset = false }, onConfirm = actions.resetForgotten,
+        tr("Effacer le mot de passe oublié ?", "Erase the forgotten password?"),
+        tr("Cette fonction est prévue par le fabricant. Après l'effacement, redémarrez le SmartHalo : jusque-là il demande encore ", "This feature was built in by the manufacturer. After erasing, restart the SmartHalo: until then it still asks for ") +
+            tr("l'ancien mot de passe. Attention, toute personne à portée Bluetooth peut en faire autant.", "the old password. Note that anyone within Bluetooth range can do the same."),
+        tr("Effacer", "Erase"), danger = true, onDismiss = { confirmReset = false }, onConfirm = actions.resetForgotten,
     )
 }
 
@@ -166,58 +167,58 @@ private fun Status(ui: DeviceUi, link: LinkState.Ready, actions: DeviceActions) 
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val battery = ui.device?.battery
             HaloDial(
-                if (battery != null) Ring.Gauge(battery / 100f) else Ring.Ready, "Batterie du SmartHalo",
+                if (battery != null) Ring.Gauge(battery / 100f) else Ring.Ready, tr("Batterie du SmartHalo", "SmartHalo battery"),
                 Modifier.size(104.dp),
             ) { Text(battery?.let { "$it %" } ?: "…", style = numeral(26)) }
             Column(Modifier.padding(start = 16.dp)) {
                 Text(
                     when {
-                        ui.device?.charging == true -> "En charge"
-                        ui.device?.plugged == true -> "Branché"
-                        else -> "Sur batterie"
+                        ui.device?.charging == true -> tr("En charge", "Charging")
+                        ui.device?.plugged == true -> tr("Branché", "Plugged in")
+                        else -> tr("Sur batterie", "On battery")
                     },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    "Numéro ${link.info.serial}\nMicrologiciel ${link.info.firmware}",
+                    tr("Numéro ${link.info.serial}\nMicrologiciel ${link.info.firmware}", "Serial ${link.info.serial}\nFirmware ${link.info.firmware}"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(actions.disconnect, contentPadding = PaddingValues(0.dp)) { Text("Déconnecter") }
+                TextButton(actions.disconnect, contentPadding = PaddingValues(0.dp)) { Text(tr("Déconnecter", "Disconnect")) }
             }
         }
-        SettingRow("Faire sonner le vélo", "Pour le retrouver tout près", onClick = actions.findBike) { Glyph(R.drawable.ic_bell, null) }
+        SettingRow(tr("Faire sonner le vélo", "Ring the bike"), tr("Pour le retrouver tout près", "To find it when you are nearby"), onClick = actions.findBike) { Glyph(R.drawable.ic_bell, null) }
         if (ui.prefs.parked != null) ParkedRow(ui, actions)
     }
 }
 
 @Composable
 private fun ParkedRow(ui: DeviceUi, actions: DeviceActions) = SettingRow(
-    "Dernier stationnement", "Fin de la sortie du ${Format.day(ui.prefs.parkedAt).replaceFirstChar { it.lowercase() }}",
+    tr("Dernier stationnement", "Last parking spot"), tr("Fin de la sortie du ${Format.day(ui.prefs.parkedAt).replaceFirstChar { it.lowercase() }}", "End of the ride on ${Format.day(ui.prefs.parkedAt)}"),
     onClick = actions.showParked,
 ) { Glyph(R.drawable.ic_pin, null) }
 
 @Composable
 private fun LightSection(ui: DeviceUi, actions: DeviceActions) {
     val p = ui.prefs
-    SectionTitle("Éclairage")
+    SectionTitle(tr("Éclairage", "Lights"))
     Group {
         SwitchRow(
-            "Feu avant", "Une fois allumé, il se met en veille à l'arrêt et revient quand vous roulez",
+            tr("Feu avant", "Front light"), tr("Une fois allumé, il se met en veille à l'arrêt et revient quand vous roulez", "Once on, it sleeps when the bike stops and comes back when you ride"),
             ui.device?.frontEnabled == true, actions.frontLight,
         )
-        SwitchRow("Allumer la nuit", "Au démarrage d'une sortie après le coucher du soleil, puis à la tombée de la nuit", p.autoLight) { v ->
+        SwitchRow(tr("Allumer la nuit", "Turn on at night"), tr("Au démarrage d'une sortie après le coucher du soleil, puis à la tombée de la nuit", "When a ride starts after sunset, then at nightfall"), p.autoLight) { v ->
             actions.prefs { it.copy(autoLight = v) }
         }
         Choices(
-            listOf(FrontMode.STEADY to "Fixe", FrontMode.BLINK to "Clignotant", FrontMode.STROBE to "Flashs"),
+            listOf(FrontMode.STEADY to tr("Fixe", "Steady"), FrontMode.BLINK to tr("Clignotant", "Blinking"), FrontMode.STROBE to tr("Flashs", "Flashes")),
             p.frontMode, { actions.frontSettings(it, p.frontPower) },
         )
         if (p.frontMode != FrontMode.STEADY) Text(
-            "Avant de rouler ainsi, vérifiez que la réglementation l'autorise.", Modifier.padding(horizontal = 16.dp),
+            tr("Avant de rouler ainsi, vérifiez que la réglementation l'autorise.", "Before riding like this, check that the law allows it."), Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall, color = LocalSignal.current.warn,
         )
-        SliderRow("Puissance du feu", p.frontPower, 10..100, "%", 5) { actions.frontSettings(p.frontMode, it) }
-        SliderRow("Luminosité de l'anneau", p.brightness, 10..100, "%", 5, onDone = actions.brightness)
+        SliderRow(tr("Puissance du feu", "Light power"), p.frontPower, 10..100, "%", 5) { actions.frontSettings(p.frontMode, it) }
+        SliderRow(tr("Luminosité de l'anneau", "Ring brightness"), p.brightness, 10..100, "%", 5, onDone = actions.brightness)
     }
 }
 
@@ -229,23 +230,23 @@ private fun AlarmSection(ui: DeviceUi, actions: DeviceActions) {
     var taps by remember(ui.alarmCode) { mutableStateOf(ui.alarmCode ?: List(5) { false }) }
     var useCode by remember(ui.alarmCode) { mutableStateOf(ui.alarmCode != null) }
     val changed = mode != p.alarmMode || quick != p.alarmSensitive || (if (useCode) taps else null) != ui.alarmCode
-    SectionTitle("Alarme antivol")
+    SectionTitle(tr("Alarme antivol", "Anti-theft alarm"))
     Group {
         val armed = ui.alarm?.armed == true
         SettingRow(
-            if (armed) "Alarme armée" else "Alarme désarmée",
-            ui.alarm?.let { if (it.triggers > 0) "Déclenchements depuis le dernier armement : ${it.triggers}" else null },
-        ) { FilledTonalButton({ actions.armAlarm(!armed) }) { Text(if (armed) "Désarmer" else "Armer") } }
+            if (armed) tr("Alarme armée", "Alarm armed") else tr("Alarme désarmée", "Alarm disarmed"),
+            ui.alarm?.let { if (it.triggers > 0) tr("Déclenchements depuis le dernier armement : ${it.triggers}", "Times triggered since last armed: ${it.triggers}") else null },
+        ) { FilledTonalButton({ actions.armAlarm(!armed) }) { Text(if (armed) tr("Désarmer", "Disarm") else tr("Armer", "Arm")) } }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         listOf(
-            Triple(AlarmMode.MANUAL, "Armement à la main", "Avec le bouton ci-dessus ou le code tactile"),
-            Triple(AlarmMode.ON_DISCONNECT, "À la déconnexion", "S'arme 5 s après la coupure avec le téléphone"),
-            Triple(AlarmMode.PROXIMITY, "Quand je m'éloigne", "Selon la force du signal, et à la déconnexion"),
+            Triple(AlarmMode.MANUAL, tr("Armement à la main", "Manual arming"), tr("Avec le bouton ci-dessus ou le code tactile", "With the button above or the tap code")),
+            Triple(AlarmMode.ON_DISCONNECT, tr("À la déconnexion", "On disconnection"), tr("S'arme 5 s après la coupure avec le téléphone", "Arms 5 s after losing the phone")),
+            Triple(AlarmMode.PROXIMITY, tr("Quand je m'éloigne", "When I walk away"), tr("Selon la force du signal, et à la déconnexion", "Based on signal strength, and on disconnection")),
         ).forEach { (value, title, detail) ->
             SettingRow(title, detail, onClick = { mode = value }) { RadioButton(mode == value, null) }
         }
-        SwitchRow("Réaction rapide", "Sirène après environ 8 s de mouvement au lieu de 14", quick) { quick = it }
-        SwitchRow("Code tactile", "5 appuis sur le SmartHalo pour le désarmer, ou l'armer sans liaison avec le téléphone", useCode) {
+        SwitchRow(tr("Réaction rapide", "Quick reaction"), tr("Sirène après environ 8 s de mouvement au lieu de 14", "Siren after about 8 s of movement instead of 14"), quick) { quick = it }
+        SwitchRow(tr("Code tactile", "Tap code"), tr("5 appuis sur le SmartHalo pour le désarmer, ou l'armer sans liaison avec le téléphone", "5 taps on the SmartHalo to disarm it, or to arm it with no phone connected"), useCode) {
             useCode = it
         }
         if (useCode) {
@@ -255,17 +256,17 @@ private fun AlarmSection(ui: DeviceUi, actions: DeviceActions) {
                 }
             }
             Text(
-                "Touchez une case pour changer court en long. Sur le SmartHalo, un appui long dure plus de 0,3 s ; " +
-                    "une pause d'une demi-seconde termine la saisie. Alarme armée, le cinquième essai faux déclenche " +
-                    "la sirène : attendez alors 15 s sans toucher avant de saisir le bon code.",
+                tr("Touchez une case pour changer court en long. Sur le SmartHalo, un appui long dure plus de 0,3 s ; ", "Touch a box to switch between short and long. On the SmartHalo, a long tap lasts more than 0.3 s; ") +
+                    tr("une pause d'une demi-seconde termine la saisie. Alarme armée, le cinquième essai faux déclenche ", "a half-second pause ends the entry. When armed, the fifth wrong attempt sets off ") +
+                    tr("la sirène : attendez alors 15 s sans toucher avant de saisir le bon code.", "the siren: then wait 15 s without touching before entering the correct code."),
                 Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Column(Modifier.padding(16.dp, 12.dp)) {
-            BigButton("Enregistrer l'alarme", { actions.saveAlarm(mode, quick, if (useCode) taps else null) }, enabled = changed)
+            BigButton(tr("Enregistrer l'alarme", "Save alarm settings"), { actions.saveAlarm(mode, quick, if (useCode) taps else null) }, enabled = changed)
             Text(
-                "Quand l'application se reconnecte, l'alarme se désarme toute seule.", Modifier.padding(top = 8.dp),
+                tr("Quand l'application se reconnecte, l'alarme se désarme toute seule.", "When the app reconnects, the alarm disarms itself."), Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -276,14 +277,14 @@ private fun AlarmSection(ui: DeviceUi, actions: DeviceActions) {
 @Composable
 private fun TapKey(index: Int, long: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     Surface(
-        onToggle, modifier.heightIn(min = 64.dp).semantics { contentDescription = "Appui ${index + 1} : ${if (long) "long" else "court"}" },
+        onToggle, modifier.heightIn(min = 64.dp).semantics { contentDescription = tr("Appui ${index + 1} : ", "Tap ${index + 1}: ") + if (long) "long" else tr("court", "short") },
         shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.height(14.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = if (long) 30.dp else 12.dp, height = 12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             }
-            Text(if (long) "long" else "court", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(if (long) "long" else tr("court", "short"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -292,19 +293,19 @@ private fun TapKey(index: Int, long: Boolean, modifier: Modifier, onToggle: () -
 private fun PasswordSection(actions: DeviceActions) {
     var editing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
-    SectionTitle("Mot de passe")
+    SectionTitle(tr("Mot de passe", "Password"))
     Group {
-        SettingRow("Définir ou changer le mot de passe", "Empêche une autre personne de commander votre SmartHalo", onClick = { editing = true })
-        SettingRow("Retirer le mot de passe", "Efface aussi le code d'alarme et le nom de l'appareil", onClick = { removing = true })
+        SettingRow(tr("Définir ou changer le mot de passe", "Set or change the password"), tr("Empêche une autre personne de commander votre SmartHalo", "Stops other people from controlling your SmartHalo"), onClick = { editing = true })
+        SettingRow(tr("Retirer le mot de passe", "Remove the password"), tr("Efface aussi le code d'alarme et le nom de l'appareil", "Also erases the alarm code and device name"), onClick = { removing = true })
         Text(
-            "Protection limitée : le fabricant a prévu une réinitialisation que toute personne à portée Bluetooth peut lancer.",
+            tr("Protection limitée : le fabricant a prévu une réinitialisation que toute personne à portée Bluetooth peut lancer.", "Limited protection: the manufacturer built in a reset that anyone within Bluetooth range can trigger."),
             Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     if (editing) PasswordDialog({ editing = false }, actions.setPassword)
     if (removing) Confirm(
-        "Retirer le mot de passe ?", "Le SmartHalo efface aussi les réglages de l'alarme et reprend le nom « smarthalo ».",
-        "Retirer", danger = true, onDismiss = { removing = false }, onConfirm = actions.removePassword,
+        tr("Retirer le mot de passe ?", "Remove the password?"), tr("Le SmartHalo efface aussi les réglages de l'alarme et reprend le nom « smarthalo ».", "The SmartHalo also erases the alarm settings and goes back to the name “smarthalo”."),
+        tr("Retirer", "Remove"), danger = true, onDismiss = { removing = false }, onConfirm = actions.removePassword,
     )
 }
 
@@ -321,18 +322,18 @@ private fun PasswordDialog(onDismiss: () -> Unit, onSet: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
     )
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Nouveau mot de passe") },
+        onDismissRequest = onDismiss, title = { Text(tr("Nouveau mot de passe", "New password")) },
         text = {
             Column {
-                Text("Au moins 8 caractères. Notez-le : il sera demandé sur un autre téléphone.")
-                field(first, { first = it }, "Mot de passe")
-                field(second, { second = it }, "Le même, pour vérifier")
-                if (first.isNotEmpty() && tooShort) Text("Encore ${8 - first.length} caractère(s).")
-                else if (second.isNotEmpty() && different) Text("Les deux saisies diffèrent.", color = MaterialTheme.colorScheme.error)
+                Text(tr("Au moins 8 caractères. Notez-le : il sera demandé sur un autre téléphone.", "At least 8 characters. Write it down: another phone will ask for it."))
+                field(first, { first = it }, tr("Mot de passe", "Password"))
+                field(second, { second = it }, tr("Le même, pour vérifier", "Same again, to check"))
+                if (first.isNotEmpty() && tooShort) Text(tr("Encore ${8 - first.length} caractère(s).", "${8 - first.length} more character(s)."))
+                else if (second.isNotEmpty() && different) Text(tr("Les deux saisies diffèrent.", "The two entries differ."), color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton({ onSet(first); onDismiss() }, enabled = !tooShort && !different) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
+        confirmButton = { TextButton({ onSet(first); onDismiss() }, enabled = !tooShort && !different) { Text(tr("Enregistrer", "Save")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Annuler", "Cancel")) } },
     )
 }
 
@@ -341,23 +342,23 @@ private fun DeviceSection(ui: DeviceUi, actions: DeviceActions) {
     var renaming by remember { mutableStateOf(false) }
     var powering by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    SectionTitle("Appareil")
+    SectionTitle(tr("Appareil", "Device"))
     Group {
-        SettingRow("Tester l'anneau", "Joue l'animation de démarrage", onClick = actions.testRing)
-        SettingRow("Renommer", onClick = { renaming = true })
-        SwitchRow("Sons des appuis", checked = ui.prefs.touchSounds, onChange = actions.touchSounds)
-        SettingRow("Calibrer la boussole", "Faites ensuite tourner le vélo sur lui-même", onClick = actions.calibrate)
-        SwitchRow("Mode transport", "Éteint les lumières et coupe les messages vers le téléphone", ui.device?.travelMode == true, actions.travel)
-        SettingRow("Éteindre le SmartHalo", onClick = { powering = true })
+        SettingRow(tr("Tester l'anneau", "Test the ring"), tr("Joue l'animation de démarrage", "Plays the start-up animation"), onClick = actions.testRing)
+        SettingRow(tr("Renommer", "Rename"), onClick = { renaming = true })
+        SwitchRow(tr("Sons des appuis", "Tap sounds"), checked = ui.prefs.touchSounds, onChange = actions.touchSounds)
+        SettingRow(tr("Calibrer la boussole", "Calibrate the compass"), tr("Faites ensuite tourner le vélo sur lui-même", "Then turn the bike around on itself"), onClick = actions.calibrate)
+        SwitchRow(tr("Mode transport", "Travel mode"), tr("Éteint les lumières et coupe les messages vers le téléphone", "Turns the lights off and stops messages to the phone"), ui.device?.travelMode == true, actions.travel)
+        SettingRow(tr("Éteindre le SmartHalo", "Power off the SmartHalo"), onClick = { powering = true })
     }
     if (renaming) AlertDialog(
-        onDismissRequest = { renaming = false }, title = { Text("Nom de l'appareil") },
+        onDismissRequest = { renaming = false }, title = { Text(tr("Nom de l'appareil", "Device name")) },
         text = { OutlinedTextField(name, { if (it.toByteArray().size <= 19) name = it }, singleLine = true) },
-        confirmButton = { TextButton({ actions.rename(name.trim()); renaming = false }, enabled = name.isNotBlank()) { Text("Renommer") } },
-        dismissButton = { TextButton({ renaming = false }) { Text("Annuler") } },
+        confirmButton = { TextButton({ actions.rename(name.trim()); renaming = false }, enabled = name.isNotBlank()) { Text(tr("Renommer", "Rename")) } },
+        dismissButton = { TextButton({ renaming = false }) { Text(tr("Annuler", "Cancel")) } },
     )
     if (powering) Confirm(
-        "Éteindre le SmartHalo ?", "L'appareil s'arrête et la liaison est coupée.", "Éteindre",
+        tr("Éteindre le SmartHalo ?", "Power off the SmartHalo?"), tr("L'appareil s'arrête et la liaison est coupée.", "The device shuts down and the connection is closed."), tr("Éteindre", "Power off"),
         onDismiss = { powering = false }, onConfirm = actions.powerOff,
     )
 }
@@ -365,20 +366,20 @@ private fun DeviceSection(ui: DeviceUi, actions: DeviceActions) {
 @Composable
 private fun RideSection(ui: DeviceUi, actions: DeviceActions) {
     val p = ui.prefs
-    SectionTitle("Pendant la sortie")
+    SectionTitle(tr("Pendant la sortie", "During a ride"))
     Group {
-        Text("L'anneau affiche, hors guidage", Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(tr("L'anneau affiche, hors guidage", "Without guidance, the ring shows"), Modifier.padding(16.dp, 10.dp, 16.dp, 0.dp), style = MaterialTheme.typography.bodyLarge)
         Choices(
-            listOf(RideDisplay.SPEED to "Vitesse", RideDisplay.GOAL to "Objectif", RideDisplay.OFF to "Rien"),
+            listOf(RideDisplay.SPEED to tr("Vitesse", "Speed"), RideDisplay.GOAL to tr("Objectif", "Goal"), RideDisplay.OFF to tr("Rien", "Nothing")),
             p.rideDisplay, { v -> actions.prefs { it.copy(rideDisplay = v) } },
         )
-        SliderRow("Vitesse en bout de cadran", p.speedScaleKmh, 15..60, "km/h", 5) { v -> actions.prefs { it.copy(speedScaleKmh = v) } }
-        SliderRow("Objectif de distance", p.goalKm, 0..100, "km", 1, zero = "aucun") { v -> actions.prefs { it.copy(goalKm = v) } }
-        SliderRow("Poids, pour les calories", p.weightKg, 0..150, "kg", 1, zero = "non indiqué") { v -> actions.prefs { it.copy(weightKg = v) } }
+        SliderRow(tr("Vitesse en bout de cadran", "Speed at full dial"), p.speedScaleKmh, 15..60, "km/h", 5) { v -> actions.prefs { it.copy(speedScaleKmh = v) } }
+        SliderRow(tr("Objectif de distance", "Distance goal"), p.goalKm, 0..100, "km", 1, zero = tr("aucun", "none")) { v -> actions.prefs { it.copy(goalKm = v) } }
+        SliderRow(tr("Poids, pour les calories", "Weight, for calories"), p.weightKg, 0..150, "kg", 1, zero = tr("non indiqué", "not set")) { v -> actions.prefs { it.copy(weightKg = v) } }
         if (BuildConfig.PHONE_ALERTS) SwitchRow(
-            "Alertes d'appels et de messages",
-            if (p.phoneAlerts && !ui.alertsAllowed) "Accès aux notifications à accorder dans les réglages Android"
-            else "L'anneau clignote. Le contenu des notifications n'est pas lu.",
+            tr("Alertes d'appels et de messages", "Call and message alerts"),
+            if (p.phoneAlerts && !ui.alertsAllowed) tr("Accès aux notifications à accorder dans les réglages Android", "Grant notification access in Android settings")
+            else tr("L'anneau clignote. Le contenu des notifications n'est pas lu.", "The ring flashes. Notification content is not read."),
             p.phoneAlerts && ui.alertsAllowed, actions.phoneAlerts,
         )
     }
@@ -386,22 +387,22 @@ private fun RideSection(ui: DeviceUi, actions: DeviceActions) {
 
 @Composable
 private fun SharingSection(ui: DeviceUi, actions: DeviceActions) {
-    SectionTitle("Santé et confidentialité")
+    SectionTitle(tr("Santé et confidentialité", "Health and privacy"))
     Group {
         SettingRow(
-            "Santé Connect",
+            tr("Santé Connect", "Health Connect"),
             when {
-                ui.health == HealthStatus.UNSUPPORTED -> "Indisponible sur ce téléphone"
-                ui.health == HealthStatus.NEEDS_INSTALL -> "À installer ou mettre à jour"
-                ui.healthAllowed -> "Autorisé. Toucher pour revoir les autorisations."
-                else -> "Toucher pour autoriser l'écriture de vos sorties"
+                ui.health == HealthStatus.UNSUPPORTED -> tr("Indisponible sur ce téléphone", "Not available on this phone")
+                ui.health == HealthStatus.NEEDS_INSTALL -> tr("À installer ou mettre à jour", "Needs to be installed or updated")
+                ui.healthAllowed -> tr("Autorisé. Toucher pour revoir les autorisations.", "Allowed. Touch to review permissions.")
+                else -> tr("Toucher pour autoriser l'écriture de vos sorties", "Touch to allow your rides to be written")
             },
             onClick = if (ui.health == HealthStatus.UNSUPPORTED) null else actions.health,
         )
-        SwitchRow("Envoyer chaque sortie", "Dès la fin de la sortie", ui.prefs.autoHealth && ui.healthAllowed) { v ->
+        SwitchRow(tr("Envoyer chaque sortie", "Send every ride"), tr("Dès la fin de la sortie", "As soon as the ride ends"), ui.prefs.autoHealth && ui.healthAllowed) { v ->
             if (v && !ui.healthAllowed) actions.health()
             actions.prefs { it.copy(autoHealth = v) }
         }
-        SettingRow("Ce que l'application transmet", onClick = actions.privacy)
+        SettingRow(tr("Ce que l'application transmet", "What the app sends"), onClick = actions.privacy)
     }
 }

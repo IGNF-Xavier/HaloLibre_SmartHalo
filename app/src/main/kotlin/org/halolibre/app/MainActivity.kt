@@ -1,5 +1,6 @@
 package org.halolibre.app
 
+import org.halolibre.core.tr
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import org.halolibre.core.Lang
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
         model.refreshAccess()
         lifecycleScope.launch {
             if (runCatching { model.graph.health.canWrite() }.getOrDefault(false)) action?.invoke()
-            else model.messages.tryEmit("Autorisation non accordée. Vous pouvez la donner dans les réglages de Santé Connect.")
+            else model.messages.tryEmit(tr("Autorisation non accordée. Vous pouvez la donner dans les réglages de Santé Connect.", "Permission not granted. You can grant it in Health Connect settings."))
         }
     }
 
@@ -64,8 +66,8 @@ class MainActivity : ComponentActivity() {
         if (uri != null && file != null) lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)!!.use { it.write(file.content.toByteArray()) } }
-            }.onSuccess { model.messages.tryEmit("Fichier enregistré : ${file.name}"); action?.invoke() }
-                .onFailure { model.messages.tryEmit("Enregistrement impossible. Choisissez un autre dossier.") }
+            }.onSuccess { model.messages.tryEmit(tr("Fichier enregistré : ${file.name}", "File saved: ${file.name}")); action?.invoke() }
+                .onFailure { model.messages.tryEmit(tr("Enregistrement impossible. Choisissez un autre dossier.", "Could not save. Choose another folder.")) }
         }
     }
 
@@ -75,6 +77,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La langue peut avoir changé (téléphone ou réglage de l'application) : l'écran est alors recréé.
+        Lang.use(resources.configuration.locales[0].language)
         enableEdgeToEdge()
         setContent {
             HaloTheme {
@@ -127,7 +131,7 @@ class MainActivity : ComponentActivity() {
 
     private fun withBluetooth(action: () -> Unit) = ask(
         bluetoothPermissions(), emptyList(),
-        "Sans l'autorisation « Appareils à proximité », le SmartHalo reste introuvable. Accordez-la dans les réglages Android.",
+        tr("Sans l'autorisation « Appareils à proximité », le SmartHalo reste introuvable. Accordez-la dans les réglages Android.", "Without the “Nearby devices” permission, the SmartHalo cannot be found. Grant it in Android settings."),
         action,
     )
 
@@ -135,7 +139,7 @@ class MainActivity : ComponentActivity() {
 
     private fun withLocation(action: () -> Unit) = ask(
         locationPermissions, listOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-        "La position précise est nécessaire. Accordez-la dans les réglages Android.", action,
+        tr("La position précise est nécessaire. Accordez-la dans les réglages Android.", "Precise location is required. Grant it in Android settings."), action,
     )
 
     /** La notification de sortie est souhaitable mais n'empêche pas de rouler. */
@@ -143,7 +147,7 @@ class MainActivity : ComponentActivity() {
         locationPermissions,
         listOf(Manifest.permission.ACCESS_COARSE_LOCATION) +
             if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList(),
-        "Une sortie a besoin de la position précise. Accordez-la dans les réglages Android.", action,
+        tr("Une sortie a besoin de la position précise. Accordez-la dans les réglages Android.", "A ride needs precise location. Grant it in Android settings."), action,
     )
 
     private fun guide(mode: GuideMode) = withRide {
@@ -171,7 +175,7 @@ class MainActivity : ComponentActivity() {
             val send = Intent(Intent.ACTION_SEND).setType(file.type).putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = android.content.ClipData.newRawUri(file.name, uri)
-            startActivity(Intent.createChooser(send, "Partager la sortie"))
+            startActivity(Intent.createChooser(send, tr("Partager la sortie", "Share ride")))
         }
     }
 
@@ -187,7 +191,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            model.messages.tryEmit("Aucune application ne peut ouvrir cette page.")
+            model.messages.tryEmit(tr("Aucune application ne peut ouvrir cette page.", "No app can open this page."))
         }
     }
 

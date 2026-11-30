@@ -1,5 +1,6 @@
 package org.halolibre.app.data
 
+import org.halolibre.core.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -20,7 +21,7 @@ object Http {
 
     suspend fun get(address: String): String = withContext(Dispatchers.IO) {
         val url = URL(address)
-        require(url.protocol == "https") { "adresse non sécurisée refusée" }
+        require(url.protocol == "https") { tr("adresse non sécurisée refusée", "insecure address refused") }
         lock.withLock {
             val wait = (lastByHost[url.host] ?: 0) + spacing(url.host) - System.currentTimeMillis()
             if (wait > 0) delay(wait)
@@ -32,7 +33,7 @@ object Http {
             c.readTimeout = 20_000
             c.setRequestProperty("User-Agent", "HaloLibre/${BuildConfig.VERSION_NAME} (Android, application libre pour SmartHalo 1)")
             c.setRequestProperty("Accept", "application/json")
-            if (c.responseCode !in 200..299) throw IOException("le service répond ${c.responseCode}")
+            if (c.responseCode !in 200..299) throw IOException(tr("le service répond ${c.responseCode}", "the service answered ${c.responseCode}"))
             c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()

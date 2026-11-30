@@ -126,7 +126,7 @@ object Export {
     fun gpx(samples: List<Sample>): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
         append("""<gpx version="1.1" creator="HaloLibre" xmlns="http://www.topografix.com/GPX/1/1">""").append('\n')
-        append("<trk><name>Sortie vélo</name><type>cycling</type><trkseg>\n")
+        append("<trk><name>${tr("Sortie vélo", "Bike ride")}</name><type>cycling</type><trkseg>\n")
         for (s in samples) {
             append("""<trkpt lat="${n(s.fix.lat)}" lon="${n(s.fix.lon)}">""")
             s.fix.ele?.let { append("<ele>${n(it, 1)}</ele>") }

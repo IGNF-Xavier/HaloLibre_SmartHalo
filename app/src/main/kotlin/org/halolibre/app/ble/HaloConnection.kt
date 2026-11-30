@@ -1,5 +1,6 @@
 package org.halolibre.app.ble
 
+import org.halolibre.core.tr
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -93,13 +94,13 @@ class HaloConnection(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            _state.value = LinkState.Off("La recherche Bluetooth a échoué (code $errorCode). Coupez puis réactivez le Bluetooth.")
+            _state.value = LinkState.Off(tr("La recherche Bluetooth a échoué (code $errorCode). Coupez puis réactivez le Bluetooth.", "Bluetooth scan failed (code $errorCode). Turn Bluetooth off and on again."))
         }
     }
 
     fun search() {
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
-        if (scanner == null) { _state.value = LinkState.Off("Activez le Bluetooth du téléphone."); return }
+        if (scanner == null) { _state.value = LinkState.Off(tr("Activez le Bluetooth du téléphone.", "Turn on Bluetooth on your phone.")); return }
         disconnect()
         _state.value = LinkState.Searching()
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCallback)
@@ -108,7 +109,7 @@ class HaloConnection(
             stopSearch()
             val s = _state.value
             if (s is LinkState.Searching && s.found.isEmpty()) _state.value = LinkState.Off(
-                "Aucun SmartHalo trouvé. Touchez l'appareil pour le réveiller et fermez les autres applications qui s'y connectent.",
+                tr("Aucun SmartHalo trouvé. Touchez l'appareil pour le réveiller et fermez les autres applications qui s'y connectent.", "No SmartHalo found. Tap the device to wake it up and close other apps connected to it."),
             )
         }
     }
@@ -138,11 +139,11 @@ class HaloConnection(
     private fun open(address: String, automatic: Boolean) {
         closeGatt()
         val target = adapter?.getRemoteDevice(address) ?: return
-        _state.value = LinkState.Connecting(if (automatic) "En attente du SmartHalo" else "Connexion")
+        _state.value = LinkState.Connecting(if (automatic) tr("En attente du SmartHalo", "Waiting for the SmartHalo") else tr("Connexion", "Connecting"))
         gatt = target.connectGatt(context, automatic, callback, BluetoothDevice.TRANSPORT_LE)
         if (!automatic) setupJob = scope.launch {
             delay(25_000)
-            if (_state.value is LinkState.Connecting) fail("Connexion impossible. Rapprochez le téléphone et touchez le SmartHalo.")
+            if (_state.value is LinkState.Connecting) fail(tr("Connexion impossible. Rapprochez le téléphone et touchez le SmartHalo.", "Could not connect. Bring the phone closer and tap the SmartHalo."))
         }
     }
 
@@ -157,7 +158,7 @@ class HaloConnection(
 
     private fun closeGatt() {
         client.reset()
-        operation?.completeExceptionally(HaloException("déconnecté"))
+        operation?.completeExceptionally(HaloException(tr("déconnecté", "disconnected")))
         gatt?.run { disconnect(); close() }
         gatt = null
         characteristics = emptyMap()
@@ -176,14 +177,14 @@ class HaloConnection(
         setupJob?.cancel()
         closeGatt()
         // L'appareil coupe la liaison après 60 s sans identification.
-        if (wasWaitingForPassword) { wanted = false; _state.value = LinkState.Off("Délai dépassé avant la saisie du mot de passe. Reconnectez-vous."); return }
+        if (wasWaitingForPassword) { wanted = false; _state.value = LinkState.Off(tr("Délai dépassé avant la saisie du mot de passe. Reconnectez-vous.", "Timed out before the password was entered. Reconnect.")); return }
         if (!wanted || address == null || attempts >= 3) {
-            _state.value = LinkState.Off(if (wanted) "Liaison perdue avec le SmartHalo." else null)
+            _state.value = LinkState.Off(if (wanted) tr("Liaison perdue avec le SmartHalo.", "Connection to the SmartHalo lost.") else null)
             wanted = false
             return
         }
         attempts++
-        _state.value = LinkState.Connecting("Reconnexion")
+        _state.value = LinkState.Connecting(tr("Reconnexion", "Reconnecting"))
         retryJob = scope.launch {
             delay(1500L * attempts)
             // Après deux essais directs, Android attend lui-même le retour de l'appareil.
@@ -198,7 +199,7 @@ class HaloConnection(
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     setupJob?.cancel()
                     delay(300)
-                    if (!g.discoverServices()) fail("Lecture des services impossible.")
+                    if (!g.discoverServices()) fail(tr("Lecture des services impossible.", "Could not read the services."))
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) lost()
             }
         }
@@ -230,8 +231,8 @@ class HaloConnection(
         val done = CompletableDeferred<Int>()
         operation = done
         try {
-            if (!start()) throw HaloException("opération Bluetooth refusée")
-            if (withTimeout(5000) { done.await() } != BluetoothGatt.GATT_SUCCESS) throw HaloException("erreur Bluetooth")
+            if (!start()) throw HaloException(tr("opération Bluetooth refusée", "Bluetooth operation refused"))
+            if (withTimeout(5000) { done.await() } != BluetoothGatt.GATT_SUCCESS) throw HaloException(tr("erreur Bluetooth", "Bluetooth error"))
         } finally {
             operation = null
         }
@@ -239,8 +240,8 @@ class HaloConnection(
 
     @Suppress("DEPRECATION")
     override suspend fun write(characteristic: String, value: ByteArray) {
-        val g = gatt ?: throw HaloException("non connecté")
-        val c = characteristics[characteristic] ?: throw HaloException("caractéristique absente")
+        val g = gatt ?: throw HaloException(tr("non connecté", "not connected"))
+        val c = characteristics[characteristic] ?: throw HaloException(tr("caractéristique absente", "missing characteristic"))
         gattOperation {
             if (Build.VERSION.SDK_INT >= 33) {
                 g.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
@@ -269,27 +270,27 @@ class HaloConnection(
     private suspend fun setUp(g: BluetoothGatt) {
         try {
             val service = g.getService(UUID.fromString(Gatt.SERVICE))
-                ?: return fail("Cet appareil n'est pas un SmartHalo 1.")
+                ?: return fail(tr("Cet appareil n'est pas un SmartHalo 1.", "This device is not a SmartHalo 1."))
             characteristics = service.characteristics.associateBy { it.uuid.toString() }
             val replies = Gatt.PAYLOAD + Gatt.CTRL
-            if (!characteristics.keys.containsAll(replies)) return fail("Cet appareil n'est pas un SmartHalo 1.")
-            _state.value = LinkState.Connecting("Préparation")
+            if (!characteristics.keys.containsAll(replies)) return fail(tr("Cet appareil n'est pas un SmartHalo 1.", "This device is not a SmartHalo 1."))
+            _state.value = LinkState.Connecting(tr("Préparation", "Preparing"))
             for (id in replies) subscribe(g, characteristics.getValue(id))
             // Les messages spontanés (appuis, batterie) sont utiles mais pas indispensables.
             for (id in Gatt.UP_PAYLOAD + Gatt.UP_CTRL) characteristics[id]?.let { runCatching { subscribe(g, it) } }
-            _state.value = LinkState.Connecting("Chiffrement")
+            _state.value = LinkState.Connecting(tr("Chiffrement", "Securing the link"))
             client.handshake()
             val saved = secrets.get(SecretStore.PASSWORD)
             if ((saved != null && client.authenticate(saved)) || client.authenticate(ByteArray(0))) becomeReady()
             else _state.value = LinkState.NeedPassword(rejected = saved != null)
         } catch (e: Exception) {
-            if (g === gatt) fail("Connexion interrompue : ${e.message}")
+            if (g === gatt) fail(tr("Connexion interrompue : ${e.message}", "Connection interrupted: ${e.message}"))
         }
     }
 
     private suspend fun becomeReady() {
         val versions = client.versions()
-        val serial = runCatching { client.serial() }.getOrDefault("inconnu")
+        val serial = runCatching { client.serial() }.getOrDefault(tr("inconnu", "unknown"))
         _device.value = runCatching { client.state() }.getOrNull()
         attempts = 0
         _state.value = LinkState.Ready(DeviceInfo(serial, versions.firmware))
@@ -305,7 +306,7 @@ class HaloConnection(
                     becomeReady()
                 } else _state.value = LinkState.NeedPassword(rejected = true)
             } catch (e: Exception) {
-                fail("Identification impossible : ${e.message}")
+                fail(tr("Identification impossible : ${e.message}", "Authentication failed: ${e.message}"))
             }
         }
     }

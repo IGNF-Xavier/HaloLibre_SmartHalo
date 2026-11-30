@@ -9,9 +9,9 @@ object Gpx {
 
     /** Lit la trace (trkpt), à défaut l'itinéraire (rtept). */
     fun parse(bytes: ByteArray): Route {
-        require(bytes.size <= MAX_BYTES) { "fichier GPX trop volumineux" }
+        require(bytes.size <= MAX_BYTES) { tr("fichier GPX trop volumineux", "GPX file too large") }
         val text = bytes.toString(Charsets.UTF_8)
-        require(!text.contains("<!DOCTYPE", ignoreCase = true)) { "GPX refusé : déclaration DOCTYPE" }
+        require(!text.contains("<!DOCTYPE", ignoreCase = true)) { tr("GPX refusé : déclaration DOCTYPE", "GPX refused: DOCTYPE declaration") }
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(bytes))
         fun read(tag: String): List<Point> {
             val nodes = doc.getElementsByTagName(tag)
@@ -24,7 +24,7 @@ object Gpx {
             }
         }
         val points = read("trkpt").ifEmpty { read("rtept") }
-        require(points.size >= 2) { "aucune trace exploitable dans ce fichier GPX" }
+        require(points.size >= 2) { tr("aucune trace exploitable dans ce fichier GPX", "no usable track in this GPX file") }
         val name = doc.getElementsByTagName("name").item(0)?.textContent?.trim().orEmpty()
         return Route(points, name = name)
     }

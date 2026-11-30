@@ -43,7 +43,7 @@ object Online {
 
     /** Recherche mondiale (Nominatim), lancée uniquement par un appui sur un bouton. [near] favorise les résultats proches sans exclure les autres. */
     fun searchUrl(query: String, near: Point? = null, server: String = SEARCH_SERVER): String {
-        var url = "${server.trimEnd('/')}/search?format=jsonv2&limit=8&accept-language=fr&q=" +
+        var url = "${server.trimEnd('/')}/search?format=jsonv2&limit=8&accept-language=${Lang.code}&q=" +
             URLEncoder.encode(query, "UTF-8")
         if (near != null) url += "&viewbox=${near.lon - 0.5},${near.lat + 0.35},${near.lon + 0.5},${near.lat - 0.35}"
         return url
@@ -67,7 +67,7 @@ object Online {
 
     fun parseRoute(json: String, name: String = ""): Route {
         val root = JSONObject(json)
-        require(root.optString("code") == "Ok") { "aucun itinéraire trouvé" }
+        require(root.optString("code") == "Ok") { tr("aucun itinéraire trouvé", "no route found") }
         val route = root.getJSONArray("routes").getJSONObject(0)
         val coords = route.getJSONObject("geometry").getJSONArray("coordinates")
         val points = (0 until coords.length()).map {
@@ -103,7 +103,7 @@ object Online {
                         val out = at + step.getDouble("distance") * scale
                         val a = Geo.bearing(geometry.pointAt(at - 20), geometry.pointAt(at - 1))
                         val b = Geo.bearing(geometry.pointAt(out + 1), geometry.pointAt(out + 25))
-                        maneuvers += Maneuver(at, Geo.normalize(b - a).toInt(), "Rond-point, sortie $exit")
+                        maneuvers += Maneuver(at, Geo.normalize(b - a).toInt(), tr("Rond-point, sortie $exit", "Roundabout, exit $exit"))
                     } else if (!type.startsWith("exit ") && kotlin.math.abs(angle) >= 25) {
                         maneuvers += Maneuver(travelled * scale, angle, Route.turnLabel(angle))
                     }

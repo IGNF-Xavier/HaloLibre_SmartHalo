@@ -96,7 +96,7 @@ object Commands {
     fun alarmArm(seed: ByteArray, armed: Boolean) = msg(3, 2) + seed + msg(if (armed) 1 else 0)
     /** [taps] : exactement 5 appuis, true = long. Null supprime le code. */
     fun alarmConfig(seed: ByteArray, taps: List<Boolean>?, mode: AlarmMode, aggressive: Boolean): ByteArray {
-        require(taps == null || taps.size == 5) { "le code compte 5 appuis" }
+        require(taps == null || taps.size == 5) { tr("le code compte 5 appuis", "the code has 5 taps") }
         val code = taps?.foldIndexed(0) { i, acc, long -> if (long) acc or (1 shl i) else acc } ?: 0
         return msg(3, 3) + seed + msg(code, taps?.size ?: 0, mode.code, if (aggressive) 1 else 0)
     }
@@ -105,7 +105,7 @@ object Commands {
     fun deviceState() = msg(4, 1)
     fun setName(name: String): ByteArray {
         val bytes = name.toByteArray(Charsets.UTF_8)
-        require(bytes.size <= 19) { "nom trop long (19 octets au maximum)" }
+        require(bytes.size <= 19) { tr("nom trop long (19 octets au maximum)", "name too long (19 bytes at most)") }
         return msg(4, 2) + bytes
     }
     fun calibrateCompass() = msg(4, 3)

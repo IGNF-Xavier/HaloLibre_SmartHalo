@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,13 +18,13 @@ import androidx.compose.ui.unit.dp
 import org.halolibre.core.Gestures
 import org.halolibre.core.TapAction
 
-private fun spoken(key: String) = key.map { if (it == 'L') "long" else "court" }.joinToString(", ")
+private fun spoken(key: String) = key.map { if (it == 'L') tr("long", "long") else tr("court", "short") }.joinToString(", ")
 
 /** Un rythme dessiné : un point par appui court, un trait par appui long. */
 @Composable
 fun TapMarks(key: String, modifier: Modifier = Modifier) {
     Row(
-        modifier.clearAndSetSemantics { contentDescription = "Appuis : ${spoken(key)}" },
+        modifier.clearAndSetSemantics { contentDescription = tr("Appuis : ${spoken(key)}", "Taps: ${spoken(key)}") },
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         key.forEach {
@@ -33,10 +34,10 @@ fun TapMarks(key: String, modifier: Modifier = Modifier) {
 }
 
 private fun describe(key: String) = when (key) {
-    "S" -> "Un appui court"
-    "L" -> "Un appui long"
-    Gestures.DOUBLE -> "Deux appuis courts"
-    else -> "${key.length} appuis"
+    "S" -> tr("Un appui court", "One short tap")
+    "L" -> tr("Un appui long", "One long tap")
+    Gestures.DOUBLE -> tr("Deux appuis courts", "Two short taps")
+    else -> tr("${key.length} appuis", "${key.length} taps")
 }
 
 @Composable
@@ -46,17 +47,17 @@ fun TapSection(ui: DeviceUi, actions: DeviceActions) {
     val gestures = ui.prefs.gestures
     // Les trois rythmes de base restent toujours visibles.
     val keys = (Gestures.DEFAULT.keys + gestures.keys).sortedWith(compareBy({ it.length }, { it.replace('S', 'A') }))
-    SectionTitle("Tapotements")
+    SectionTitle(tr("Tapotements", "Taps"))
     Group {
         Text(
-            "Choisissez ce que fait chaque rythme quand le téléphone est connecté au SmartHalo.",
+            tr("Choisissez ce que fait chaque rythme quand le téléphone est connecté au SmartHalo.", "Choose what each pattern does when the phone is connected to the SmartHalo."),
             Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyMedium,
         )
         if (ui.link is org.halolibre.app.ble.LinkState.Ready) {
             Row(Modifier.padding(16.dp, 4.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 val last = ui.lastTap
                 Text(
-                    if (last == null) "Pour essayer, touchez le SmartHalo." else "Dernier rythme reçu",
+                    if (last == null) tr("Pour essayer, touchez le SmartHalo.", "To try it, tap the SmartHalo.") else tr("Dernier rythme reçu", "Last pattern received"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (last != null) TapMarks(Gestures.key(last), Modifier.padding(start = 12.dp))
@@ -78,14 +79,14 @@ fun TapSection(ui: DeviceUi, actions: DeviceActions) {
             }
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
-            TextButton({ adding = true }, Modifier.heightIn(min = 48.dp)) { Text("Ajouter un rythme") }
+            TextButton({ adding = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("Ajouter un rythme", "Add a pattern")) }
             Spacer(Modifier.weight(1f))
-            if (gestures != Gestures.DEFAULT) TextButton(actions.resetTaps, Modifier.heightIn(min = 48.dp)) { Text("Réglages d'origine") }
+            if (gestures != Gestures.DEFAULT) TextButton(actions.resetTaps, Modifier.heightIn(min = 48.dp)) { Text(tr("Réglages d'origine", "Restore defaults")) }
         }
         Text(
-            "Sans téléphone, les réglages ci-dessus ne s'appliquent pas : le SmartHalo garde ses raccourcis, dont " +
-                "deux appuis courts pour le feu et votre code d'alarme. Certaines actions n'ont d'effet que pendant " +
-                "une sortie ou un guidage.",
+            tr("Sans téléphone, les réglages ci-dessus ne s'appliquent pas : le SmartHalo garde ses raccourcis, dont ", "Without a phone, the settings above do not apply: the SmartHalo keeps its own shortcuts, including ") +
+                tr("deux appuis courts pour le feu et votre code d'alarme. Certaines actions n'ont d'effet que pendant ", "two short taps for the light and your alarm code. Some actions only work during ") +
+                tr("une sortie ou un guidage.", "a ride or guidance."),
             Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -116,7 +117,7 @@ private fun ActionDialog(title: String, key: String, current: TapAction, onDismi
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Annuler") } },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Annuler", "Cancel")) } },
     )
 }
 
@@ -125,25 +126,25 @@ private fun NewTapDialog(alarmCode: List<Boolean>?, used: Set<String>, onDismiss
     var key by remember { mutableStateOf("") }
     val problem = when {
         key.isEmpty() -> null
-        key in used -> "Ce rythme est déjà dans la liste."
+        key in used -> tr("Ce rythme est déjà dans la liste.", "This pattern is already in the list.")
         else -> Gestures.reserved(key, alarmCode)
     }
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Nouveau rythme") },
+        onDismissRequest = onDismiss, title = { Text(tr("Nouveau rythme", "New pattern")) },
         text = {
             Column {
-                Text("Composez de 1 à ${Gestures.MAX_TAPS} appuis. Un rythme de 3 appuis ou plus évite les déclenchements involontaires.")
+                Text(tr("Composez de 1 à ${Gestures.MAX_TAPS} appuis. Un rythme de 3 appuis ou plus évite les déclenchements involontaires.", "Enter 1 to ${Gestures.MAX_TAPS} taps. Patterns of 3 taps or more avoid accidental triggers."))
                 Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.CenterStart) { TapMarks(key) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("S" to "Court", "L" to "Long").forEach { (tap, label) ->
+                    listOf("S" to tr("Court", "Short"), "L" to tr("Long", "Long")).forEach { (tap, label) ->
                         QuietButton(label, { key += tap }, Modifier.weight(1f), enabled = key.length < Gestures.MAX_TAPS)
                     }
                 }
-                TextButton({ key = key.dropLast(1) }, enabled = key.isNotEmpty()) { Text("Effacer le dernier appui") }
+                TextButton({ key = key.dropLast(1) }, enabled = key.isNotEmpty()) { Text(tr("Effacer le dernier appui", "Delete the last tap")) }
                 if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton({ onDone(key) }, enabled = key.isNotEmpty() && problem == null) { Text("Choisir l'action") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
+        confirmButton = { TextButton({ onDone(key) }, enabled = key.isNotEmpty() && problem == null) { Text(tr("Choisir l'action", "Choose the action")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Annuler", "Cancel")) } },
     )
 }

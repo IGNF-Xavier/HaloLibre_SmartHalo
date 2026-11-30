@@ -1,5 +1,6 @@
 package org.halolibre.app.health
 
+import org.halolibre.core.tr
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -50,9 +51,9 @@ class HealthExport(private val context: Context) {
     /** Les enregistrements d'une sortie, limités aux types [allowed]. */
     fun records(id: Long, ride: RideRecorder, weightKg: Int, allowed: Set<String>, version: Long): List<Record> {
         val samples = ride.samples
-        require(samples.size >= 2) { "sortie trop courte" }
+        require(samples.size >= 2) { tr("sortie trop courte", "ride too short") }
         fun may(type: kotlin.reflect.KClass<out Record>) = HealthPermission.getWritePermission(type) in allowed
-        check(may(ExerciseSessionRecord::class)) { "autorisation d'écrire les exercices manquante" }
+        check(may(ExerciseSessionRecord::class)) { tr("autorisation d'écrire les exercices manquante", "missing permission to write exercise sessions") }
 
         val start = Instant.ofEpochMilli(samples.first().fix.time)
         val end = Instant.ofEpochMilli(samples.last().fix.time + 1000)
@@ -81,7 +82,7 @@ class HealthExport(private val context: Context) {
         val records = mutableListOf<Record>(
             ExerciseSessionRecord(
                 startTime = start, startZoneOffset = startOffset, endTime = end, endZoneOffset = endOffset,
-                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_BIKING, title = "Sortie vélo",
+                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_BIKING, title = tr("Sortie vélo", "Bike ride"),
                 metadata = meta("seance"), exerciseRoute = route,
             ),
         )

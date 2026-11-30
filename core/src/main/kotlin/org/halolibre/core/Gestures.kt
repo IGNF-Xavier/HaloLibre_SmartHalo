@@ -1,16 +1,18 @@
 package org.halolibre.core
 
 /** Ce que l'application peut faire quand le SmartHalo lui transmet un tapotement. */
-enum class TapAction(val title: String) {
-    NONE("Rien"),
-    CLOCK("Montrer l'heure"),
-    GOAL("Montrer l'objectif, ou la batterie sans objectif"),
-    BATTERY("Montrer la batterie"),
-    LIGHT("Allumer ou éteindre le feu"),
-    LIGHT_MODE("Changer le mode du feu"),
-    RING_DISPLAY("Changer l'affichage de l'anneau"),
-    STOP_GUIDE("Arrêter le guidage"),
-    END_RIDE("Terminer la sortie"),
+enum class TapAction(private val fr: String, private val en: String) {
+    NONE("Rien", "Nothing"),
+    CLOCK("Montrer l'heure", "Show the time"),
+    GOAL("Montrer l'objectif, ou la batterie sans objectif", "Show the goal, or the battery if no goal"),
+    BATTERY("Montrer la batterie", "Show the battery"),
+    LIGHT("Allumer ou éteindre le feu", "Turn the light on or off"),
+    LIGHT_MODE("Changer le mode du feu", "Change the light mode"),
+    RING_DISPLAY("Changer l'affichage de l'anneau", "Change what the ring shows"),
+    STOP_GUIDE("Arrêter le guidage", "Stop guidance"),
+    END_RIDE("Terminer la sortie", "End the ride");
+
+    val title get() = tr(fr, en)
 }
 
 /**
@@ -29,11 +31,11 @@ object Gestures {
 
     /** Raison pour laquelle ce rythme ne peut pas être attribué, ou null s'il est libre. */
     fun reserved(key: String, alarmCode: List<Boolean>?): String? = when {
-        key.isEmpty() || key.length > MAX_TAPS || key.any { it != 'S' && it != 'L' } -> "Composez de 1 à $MAX_TAPS appuis."
-        key == "LLLSSSS" -> "Le SmartHalo réserve ce rythme à sa démonstration."
-        key == "LLLLSSS" -> "Le SmartHalo réserve ce rythme à une animation."
-        key == "SSSLSSSL" -> "Le SmartHalo réserve ce rythme à une mélodie cachée."
-        alarmCode != null && key == key(alarmCode) -> "C'est votre code d'alarme : le SmartHalo le garde pour lui."
+        key.isEmpty() || key.length > MAX_TAPS || key.any { it != 'S' && it != 'L' } -> tr("Composez de 1 à $MAX_TAPS appuis.", "Enter 1 to $MAX_TAPS taps.")
+        key == "LLLSSSS" -> tr("Le SmartHalo réserve ce rythme à sa démonstration.", "The SmartHalo keeps this pattern for its demo.")
+        key == "LLLLSSS" -> tr("Le SmartHalo réserve ce rythme à une animation.", "The SmartHalo keeps this pattern for an animation.")
+        key == "SSSLSSSL" -> tr("Le SmartHalo réserve ce rythme à une mélodie cachée.", "The SmartHalo keeps this pattern for a hidden tune.")
+        alarmCode != null && key == key(alarmCode) -> tr("C'est votre code d'alarme : le SmartHalo le garde pour lui.", "This is your alarm code: the SmartHalo keeps it for itself.")
         else -> null
     }
 

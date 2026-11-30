@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,9 +60,9 @@ fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = M
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Glyph(R.drawable.ic_history, null, Modifier.size(72.dp), MaterialTheme.colorScheme.primary)
-            Text("Pas encore de sortie", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Pas encore de sortie", "No rides yet"), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Depuis l'onglet Rouler, démarrez une sortie. Son trajet, sa distance et sa vitesse apparaîtront ici.",
+                tr("Depuis l'onglet Rouler, démarrez une sortie. Son trajet, sa distance et sa vitesse apparaîtront ici.", "Start a ride from the Ride tab. Its route, distance and speed will show up here."),
                 Modifier.padding(top = 8.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -71,10 +72,10 @@ fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = M
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                Text("Vos sorties", style = MaterialTheme.typography.headlineMedium)
+                Text(tr("Vos sorties", "Your rides"), style = MaterialTheme.typography.headlineMedium)
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    Figure("Sur 7 jours", Format.km(week.sumOf { it.stats.distance }), "km", size = 44)
-                    Figure("En selle", Format.duration(week.sumOf { it.stats.movingMs }), "", size = 44)
+                    Figure(tr("Sur 7 jours", "Last 7 days"), Format.km(week.sumOf { it.stats.distance }), "km", size = 44)
+                    Figure(tr("En selle", "In the saddle"), Format.duration(week.sumOf { it.stats.movingMs }), "", size = 44)
                 }
             }
         }
@@ -89,10 +90,10 @@ fun HistoryScreen(ui: HistoryUi, actions: HistoryActions, modifier: Modifier = M
                         Text(Format.day(ride.id), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(top = 6.dp)) {
                             Figure("Distance", Format.km(ride.stats.distance), "km", size = 28)
-                            Figure("Durée", Format.duration(ride.stats.elapsedMs), "", size = 28)
+                            Figure(tr("Durée", "Time"), Format.duration(ride.stats.elapsedMs), "", size = 28)
                         }
                     }
-                    if (ride.sentToHealth) Glyph(R.drawable.ic_check, "Envoyée à Santé Connect", Modifier.size(20.dp), LocalSignal.current.turn)
+                    if (ride.sentToHealth) Glyph(R.drawable.ic_check, tr("Envoyée à Santé Connect", "Sent to Health Connect"), Modifier.size(20.dp), LocalSignal.current.turn)
                 }
             }
         }
@@ -126,11 +127,11 @@ private fun RideTrack(
             Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface)
                 FilledTonalIconButton(chooseStyle, Modifier.size(48.dp), colors = colors) {
-                    Glyph(R.drawable.ic_layers, "Choisir le fond de carte")
+                    Glyph(R.drawable.ic_layers, tr("Choisir le fond de carte", "Choose the base map"))
                 }
                 FilledTonalIconButton(expand, Modifier.size(48.dp), colors = colors) {
-                    if (expanded) Glyph(R.drawable.ic_shrink, "Réduire la carte")
-                    else Glyph(R.drawable.ic_expand, "Agrandir la carte")
+                    if (expanded) Glyph(R.drawable.ic_shrink, tr("Réduire la carte", "Shrink the map"))
+                    else Glyph(R.drawable.ic_expand, tr("Agrandir la carte", "Expand the map"))
                 }
             }
         }
@@ -147,9 +148,9 @@ private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions
     val mapHeight = (maxHeight * 0.45f).coerceIn(220.dp, 380.dp)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ actions.open(null) }) { Glyph(R.drawable.ic_back, "Revenir à la liste") }
+            IconButton({ actions.open(null) }) { Glyph(R.drawable.ic_back, tr("Revenir à la liste", "Back to the list")) }
             Text(Format.day(ride.id), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            IconButton({ confirmDelete = true }) { Glyph(R.drawable.ic_delete, "Supprimer la sortie") }
+            IconButton({ confirmDelete = true }) { Glyph(R.drawable.ic_delete, tr("Supprimer la sortie", "Delete ride")) }
         }
         // La carte reste hors de la zone défilante : on peut la déplacer et zoomer sans faire défiler la page.
         RideTrack(
@@ -162,17 +163,17 @@ private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions
         val s = ride.stats
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Figure("Distance", Format.km(s.distance), "km")
-            Figure("Durée totale", Format.duration(s.elapsedMs), "")
-            Figure("En mouvement", Format.duration(s.movingMs), "")
+            Figure(tr("Durée totale", "Total time"), Format.duration(s.elapsedMs), "")
+            Figure(tr("En mouvement", "Moving"), Format.duration(s.movingMs), "")
         }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Figure("Moyenne", Format.average(s.averageSpeed), "km/h")
-            Figure("Maximum", Format.average(s.maxSpeed), "km/h")
-            Figure("Dénivelé", "${ride.climb.toInt()}", "m")
+            Figure(tr("Moyenne", "Average"), Format.average(s.averageSpeed), "km/h")
+            Figure(tr("Maximum", "Top speed"), Format.average(s.maxSpeed), "km/h")
+            Figure(tr("Dénivelé", "Climb"), "${ride.climb.toInt()}", "m")
         }
         estimateKcal(s, ui.weightKg.toDouble())?.let {
             Text(
-                "Dépense estimée : environ ${it.toInt()} kcal, d'après votre poids et votre vitesse moyenne.",
+                tr("Dépense estimée : environ ${it.toInt()} kcal, d'après votre poids et votre vitesse moyenne.", "Estimated energy: about ${it.toInt()} kcal, from your weight and average speed."),
                 Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -180,31 +181,31 @@ private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions
         Spacer(Modifier.height(24.dp))
         BigButton(
             when {
-                ui.sending -> "Envoi…"
-                ride.sentToHealth -> "Renvoyer vers Santé Connect"
-                else -> "Envoyer vers Santé Connect"
+                ui.sending -> tr("Envoi…", "Sending…")
+                ride.sentToHealth -> tr("Renvoyer vers Santé Connect", "Send to Health Connect again")
+                else -> tr("Envoyer vers Santé Connect", "Send to Health Connect")
             },
             { actions.sendHealth(ride.id) }, enabled = !ui.sending && ui.health != HealthStatus.UNSUPPORTED,
         )
         Text(
             when (ui.health) {
-                HealthStatus.UNSUPPORTED -> "Santé Connect n'est pas disponible sur ce téléphone."
-                HealthStatus.NEEDS_INSTALL -> "Santé Connect doit d'abord être installé ou mis à jour."
+                HealthStatus.UNSUPPORTED -> tr("Santé Connect n'est pas disponible sur ce téléphone.", "Health Connect is not available on this phone.")
+                HealthStatus.NEEDS_INSTALL -> tr("Santé Connect doit d'abord être installé ou mis à jour.", "Health Connect must be installed or updated first.")
                 HealthStatus.AVAILABLE ->
-                    "Autorisez ensuite Samsung Health, Withings ou Google Health à lire Santé Connect. Chaque application choisit ce qu'elle reprend."
+                    tr("Autorisez ensuite Samsung Health, Withings ou Google Health à lire Santé Connect. Chaque application choisit ce qu'elle reprend.", "Then allow Samsung Health, Withings or Google Health to read Health Connect. Each app decides what it imports.")
             },
             Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(20.dp))
-        QuietButton("Envoyer sur Strava", { actions.strava(ride.id) }, Modifier.fillMaxWidth(), R.drawable.ic_share)
+        QuietButton(tr("Envoyer sur Strava", "Send to Strava"), { actions.strava(ride.id) }, Modifier.fillMaxWidth(), R.drawable.ic_share)
         Text(
-            "Enregistrez le fichier, puis choisissez-le sur la page d'envoi de Strava qui s'ouvre.",
+            tr("Enregistrez le fichier, puis choisissez-le sur la page d'envoi de Strava qui s'ouvre.", "Save the file, then pick it on the Strava upload page that opens."),
             Modifier.padding(top = 6.dp, bottom = 14.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietButton("Partager en GPX", { actions.share(ride.id, FileKind.GPX) }, Modifier.weight(1f))
-            QuietButton("Partager en TCX", { actions.share(ride.id, FileKind.TCX) }, Modifier.weight(1f))
+            QuietButton(tr("Partager en GPX", "Share as GPX"), { actions.share(ride.id, FileKind.GPX) }, Modifier.weight(1f))
+            QuietButton(tr("Partager en TCX", "Share as TCX"), { actions.share(ride.id, FileKind.TCX) }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
         }
@@ -212,7 +213,7 @@ private fun RideDetail(ui: HistoryUi, ride: RideSummary, actions: HistoryActions
     }
     if (choosingStyle) StyleSheet(ui.style, actions.style) { choosingStyle = false }
     if (confirmDelete) Confirm(
-        "Supprimer cette sortie ?", "Elle sera effacée de HaloLibre. Une copie déjà envoyée à Santé Connect y reste.",
-        "Supprimer", danger = true, onDismiss = { confirmDelete = false }, onConfirm = { actions.delete(ride.id) },
+        tr("Supprimer cette sortie ?", "Delete this ride?"), tr("Elle sera effacée de HaloLibre. Une copie déjà envoyée à Santé Connect y reste.", "It will be erased from HaloLibre. A copy already sent to Health Connect stays there."),
+        tr("Supprimer", "Delete"), danger = true, onDismiss = { confirmDelete = false }, onConfirm = { actions.delete(ride.id) },
     )
 }

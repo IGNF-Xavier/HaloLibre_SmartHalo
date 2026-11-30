@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.halolibre.core.Geo
+import org.halolibre.core.Lang
 import org.halolibre.core.Point
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,19 +34,22 @@ import kotlin.math.min
 import kotlin.math.sin
 
 object Format {
-    fun km(meters: Double) = String.format(Locale.FRANCE, "%.1f", meters / 1000)
+    /** Décimales et dates suivent la langue de l'interface. */
+    val locale: Locale get() = if (Lang.english) Locale.UK else Locale.FRANCE
+
+    fun km(meters: Double) = String.format(locale, "%.1f", meters / 1000)
     fun distance(meters: Double) = when {
         meters < 995 -> "${((meters / 10).toInt() * 10)} m"
         else -> "${km(meters)} km"
     }
-    fun speed(metersPerSecond: Double) = String.format(Locale.FRANCE, "%.0f", metersPerSecond * 3.6)
-    fun average(metersPerSecond: Double) = String.format(Locale.FRANCE, "%.1f", metersPerSecond * 3.6)
+    fun speed(metersPerSecond: Double) = String.format(locale, "%.0f", metersPerSecond * 3.6)
+    fun average(metersPerSecond: Double) = String.format(locale, "%.1f", metersPerSecond * 3.6)
     fun duration(ms: Long): String {
         val s = ms / 1000
         return if (s >= 3600) "%d h %02d".format(s / 3600, s % 3600 / 60) else "%d:%02d".format(s / 60, s % 60)
     }
-    fun day(ms: Long) = SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.FRANCE).format(Date(ms))
-        .replaceFirstChar { it.titlecase(Locale.FRANCE) }
+    fun day(ms: Long) = SimpleDateFormat("EEEE d MMMM, HH:mm", locale).format(Date(ms))
+        .replaceFirstChar { it.titlecase(locale) }
 }
 
 @Composable
@@ -278,6 +283,6 @@ fun Confirm(title: String, text: String, action: String, danger: Boolean = false
                 Text(action, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Annuler", "Cancel")) } },
     )
 }

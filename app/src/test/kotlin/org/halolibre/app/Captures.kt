@@ -25,7 +25,10 @@ import org.halolibre.app.ride.Guide
 import org.halolibre.app.ride.RideState
 import org.halolibre.app.ui.*
 import org.halolibre.core.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,7 +40,11 @@ import kotlin.math.sin
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "fr-rFR-w393dp-h851dp-440dpi", application = android.app.Application::class)
-class Captures {
+open class Captures {
+    /** La langue suit la configuration du test, comme au démarrage de l'application. */
+    @Before fun langue() = Lang.use(RuntimeEnvironment.getApplication().resources.configuration.locales[0].language)
+    @After fun francais() = Lang.use("fr")
+
     @get:Rule val rule = createComposeRule()
 
     private val ready = LinkState.Ready(DeviceInfo("1000-0000", "1.0.0.0"))
@@ -54,7 +61,8 @@ class Captures {
     private fun shot(name: String, tab: Tab, dark: Boolean = false, scrollTo: String? = null, content: @Composable (Modifier) -> Unit) {
         rule.setContent { HaloTheme(dark) { AppFrame(tab, {}, SnackbarHostState(), content) } }
         if (scrollTo != null) rule.onNodeWithText(scrollTo).performScrollTo()
-        rule.onRoot().captureRoboImage("build/captures/$name.png")
+        val folder = if (Lang.english) "build/captures/en" else "build/captures"
+        rule.onRoot().captureRoboImage("$folder/$name.png")
     }
 
     private val fakeMap: @Composable (Modifier) -> Unit = { Box(it.background(Color(0xFFDDE5D8))) }
@@ -64,7 +72,7 @@ class Captures {
     }
 
     @Test fun roulerGuidage() = shot("02-guidage-nuit", Tab.RIDE, dark = true) {
-        val turn = Maneuver(500.0, 90, "Tournez à droite")
+        val turn = Maneuver(500.0, 90, Route.turnLabel(90))
         RideScreen(
             RideUi(
                 ready, battery = 76, elapsedMs = 912_000, goalKm = 12,
@@ -144,16 +152,20 @@ class Captures {
 
     @Test fun reglages() = shot("11-appareil", Tab.DEVICE) { DeviceScreen(deviceUi(ready), DeviceActions(), it) }
 
-    @Test fun reglagesAlarme() = shot("12-alarme", Tab.DEVICE, scrollTo = "Retirer le mot de passe") {
+    @Test fun reglagesAlarme() = shot("12-alarme", Tab.DEVICE, scrollTo = tr("Retirer le mot de passe", "Remove the password")) {
         DeviceScreen(deviceUi(ready), DeviceActions(), it)
     }
 
-    @Test fun tapotements() = shot("14-tapotements", Tab.DEVICE, scrollTo = "Ajouter un rythme") {
+    @Test fun tapotements() = shot("14-tapotements", Tab.DEVICE, scrollTo = tr("Ajouter un rythme", "Add a pattern")) {
         val prefs = Prefs(gestures = Gestures.DEFAULT + ("SSS" to TapAction.RING_DISPLAY) + ("LSL" to TapAction.STOP_GUIDE))
         DeviceScreen(deviceUi(ready).copy(prefs = prefs, lastTap = listOf(false, true)), DeviceActions(), it)
     }
 
-    @Test fun reglagesBas() = shot("13-sante-nuit", Tab.DEVICE, dark = true, scrollTo = "Ce que l'application transmet") {
+    @Test fun reglagesBas() = shot("13-sante-nuit", Tab.DEVICE, dark = true, scrollTo = tr("Ce que l'application transmet", "What the app sends")) {
         DeviceScreen(deviceUi(ready), DeviceActions(), it)
     }
 }
+
+/** Les mêmes écrans sur un téléphone en anglais, pour relire la traduction et sa mise en page. */
+@Config(sdk = [35], qualifiers = "en-rGB-w393dp-h851dp-440dpi", application = android.app.Application::class)
+class CapturesAnglais : Captures()

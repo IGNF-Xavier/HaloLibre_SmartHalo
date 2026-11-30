@@ -38,6 +38,7 @@
         android:dataExtractionRules="@xml/sauvegarde"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/langues"
         android:theme="@style/Theme.HaloLibre"
         android:usesCleartextTraffic="false"
         tools:targetApi="31">

@@ -1,7 +1,10 @@
 package org.halolibre.app
 
+import org.halolibre.core.tr
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import org.halolibre.core.Lang
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,8 +48,8 @@ class Graph(context: Context) {
                 runCatching {
                     health.send(id, withContext(Dispatchers.IO) { rides.load(id) }, settings.value.weightKg)
                     rides.markSent(id)
-                }.onSuccess { notices.tryEmit("Sortie envoyée à Santé Connect.") }
-                    .onFailure { notices.tryEmit("Envoi à Santé Connect impossible. Réessayez depuis la sortie.") }
+                }.onSuccess { notices.tryEmit(tr("Sortie envoyée à Santé Connect.", "Ride sent to Health Connect.")) }
+                    .onFailure { notices.tryEmit(tr("Envoi à Santé Connect impossible. Réessayez depuis la sortie.", "Could not send to Health Connect. Try again from the ride.")) }
             }
         }
         // La luminosité de l'anneau n'est pas mémorisée par l'appareil : on la renvoie à chaque connexion.
@@ -72,6 +75,16 @@ class Graph(context: Context) {
 
 class HaloApp : Application() {
     val graph by lazy { Graph(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Lang.use(resources.configuration.locales[0].language)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Lang.use(newConfig.locales[0].language)
+    }
 }
 
 val Context.graph: Graph get() = (applicationContext as HaloApp).graph

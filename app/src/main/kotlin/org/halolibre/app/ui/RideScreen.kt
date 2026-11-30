@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,11 +63,11 @@ fun ringFor(ui: RideUi): Ring {
 fun ConnectionChip(link: LinkState, battery: Int?, onClick: () -> Unit) {
     val signal = LocalSignal.current
     val (dot, text) = when (link) {
-        is LinkState.Ready -> signal.turn to ("SmartHalo connecté" + (battery?.let { ", batterie $it %" } ?: ""))
+        is LinkState.Ready -> signal.turn to (tr("SmartHalo connecté", "SmartHalo connected") + (battery?.let { tr(", batterie $it %", ", battery $it %") } ?: ""))
         is LinkState.Connecting -> signal.warn to "${link.step}…"
-        is LinkState.Searching -> signal.warn to "Recherche…"
-        is LinkState.NeedPassword -> signal.warn to "Mot de passe demandé"
-        is LinkState.Off -> MaterialTheme.colorScheme.outline to "SmartHalo non connecté. Toucher pour connecter"
+        is LinkState.Searching -> signal.warn to tr("Recherche…", "Searching…")
+        is LinkState.NeedPassword -> signal.warn to tr("Mot de passe demandé", "Password required")
+        is LinkState.Off -> MaterialTheme.colorScheme.outline to tr("SmartHalo non connecté. Toucher pour connecter", "SmartHalo not connected. Touch to connect")
     }
     Surface(onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -85,16 +86,16 @@ private fun DirectionSign(ui: RideUi, onStop: () -> Unit) {
     val guide = r.guide ?: return
     val nav = r.nav
     val (big, line, angle) = when {
-        r.arrived -> Triple("Arrivé", guide.route.name.ifBlank { "Destination atteinte" }, null)
-        r.rerouting -> Triple("Recalcul", "Nouvel itinéraire en cours", null)
-        nav?.offRoute == true -> Triple(Format.distance(nav.offRouteBy), "Vous êtes à l'écart du trajet", null)
+        r.arrived -> Triple(tr("Arrivé", "Arrived"), guide.route.name.ifBlank { tr("Destination atteinte", "Destination reached") }, null)
+        r.rerouting -> Triple(tr("Recalcul", "Rerouting"), tr("Nouvel itinéraire en cours", "Finding a new route"), null)
+        nav?.offRoute == true -> Triple(Format.distance(nav.offRouteBy), tr("Vous êtes à l'écart du trajet", "You are off the route"), null)
         guide.mode == GuideMode.COMPASS -> Triple(
             if (r.position != null) Format.distance(org.halolibre.core.Geo.distance(r.position, guide.destination ?: guide.route.points.last())) else "…",
-            "À vol d'oiseau, suivez la flèche", r.pointer,
+            tr("À vol d'oiseau, suivez la flèche", "As the crow flies, follow the arrow"), r.pointer,
         )
         nav?.next != null -> Triple(Format.distance(nav.toNext), nav.next!!.label, nav.next!!.angle)
-        nav != null -> Triple(Format.distance(nav.remaining), "Continuez jusqu'à l'arrivée", 0)
-        else -> Triple("GPS…", "En attente d'une position précise", null)
+        nav != null -> Triple(Format.distance(nav.remaining), tr("Continuez jusqu'à l'arrivée", "Carry on to your destination"), 0)
+        else -> Triple("GPS…", tr("En attente d'une position précise", "Waiting for an accurate position"), null)
     }
     val attention = !r.arrived && (r.rerouting || nav?.offRoute == true)
     Surface(
@@ -112,10 +113,10 @@ private fun DirectionSign(ui: RideUi, onStop: () -> Unit) {
                 Text(big, style = numeral(48), maxLines = 1)
                 Text(line, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (nav != null && !r.arrived) Text(
-                    "Encore ${Format.distance(nav.remaining)}", style = MaterialTheme.typography.bodyMedium,
+                    tr("Encore ${Format.distance(nav.remaining)}", "${Format.distance(nav.remaining)} to go"), style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            IconButton(onStop) { Glyph(R.drawable.ic_close, "Arrêter le guidage") }
+            IconButton(onStop) { Glyph(R.drawable.ic_close, tr("Arrêter le guidage", "Stop guidance")) }
         }
     }
 }
@@ -137,7 +138,7 @@ fun RideScreen(ui: RideUi, actions: RideActions, modifier: Modifier = Modifier) 
                 val side = minOf(maxWidth, maxHeight, 360.dp)
                 // La vitesse suit la taille de l'anneau, indépendamment de la taille de police du système.
                 val speedSize = with(LocalDensity.current) { (side * 0.33f).toSp() }
-                HaloDial(ringFor(ui), "Vitesse ${Format.speed(r.stats.speed)} kilomètres par heure", Modifier.size(side)) {
+                HaloDial(ringFor(ui), tr("Vitesse ${Format.speed(r.stats.speed)} kilomètres par heure", "Speed ${Format.speed(r.stats.speed)} kilometres per hour"), Modifier.size(side)) {
                     Text(Format.speed(r.stats.speed), style = numeral(100).copy(fontSize = speedSize, lineHeight = speedSize))
                     if (side > 170.dp) Text(
                         "km/h", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,8 +148,8 @@ fun RideScreen(ui: RideUi, actions: RideActions, modifier: Modifier = Modifier) 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 val size = if (compact) 30 else 38
                 Figure("Distance", Format.km(r.stats.distance), "km", size = size)
-                Figure("Durée", Format.duration(ui.elapsedMs), "", size = size)
-                Figure("Moyenne", Format.average(r.stats.averageSpeed), "km/h", size = size)
+                Figure(tr("Durée", "Time"), Format.duration(ui.elapsedMs), "", size = size)
+                Figure(tr("Moyenne", "Average"), Format.average(r.stats.averageSpeed), "km/h", size = size)
             }
             if (ui.goalKm > 0 && !compact) {
                 Spacer(Modifier.height(10.dp))
@@ -158,36 +159,36 @@ fun RideScreen(ui: RideUi, actions: RideActions, modifier: Modifier = Modifier) 
                     trackColor = LocalSignal.current.unlit, gapSize = 0.dp, drawStopIndicator = {},
                 )
                 Text(
-                    "Objectif : ${Format.km(r.stats.distance)} sur ${ui.goalKm} km", Modifier.fillMaxWidth().padding(top = 4.dp),
+                    tr("Objectif : ${Format.km(r.stats.distance)} sur ${ui.goalKm} km", "Goal: ${Format.km(r.stats.distance)} of ${ui.goalKm} km"), Modifier.fillMaxWidth().padding(top = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (r.active && (r.accuracy == null || r.accuracy > 30)) Text(
-                "Signal GPS faible : la distance n'avance pas encore.", Modifier.padding(top = 8.dp),
+                tr("Signal GPS faible : la distance n'avance pas encore.", "Weak GPS signal: distance is not counting yet."), Modifier.padding(top = 8.dp),
                 color = LocalSignal.current.warn, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
             if (ui.link is LinkState.Ready && !(compact && r.guide != null)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuietButton(
-                        if (ui.lightOn) "Éteindre le feu" else "Allumer le feu", actions.toggleLight,
+                        if (ui.lightOn) tr("Éteindre le feu", "Light off") else tr("Allumer le feu", "Light on"), actions.toggleLight,
                         Modifier.weight(1f), R.drawable.ic_light,
                     )
-                    QuietButton("Voir l'heure", actions.showClock, Modifier.weight(1f), R.drawable.ic_clock)
+                    QuietButton(tr("Voir l'heure", "Show time"), actions.showClock, Modifier.weight(1f), R.drawable.ic_clock)
                 }
                 Spacer(Modifier.height(10.dp))
             }
             if (r.active) {
-                BigButton("Terminer la sortie", { confirmFinish = true }, icon = R.drawable.ic_stop, danger = true)
+                BigButton(tr("Terminer la sortie", "End ride"), { confirmFinish = true }, icon = R.drawable.ic_stop, danger = true)
             } else {
-                BigButton("Démarrer une sortie", actions.start, icon = R.drawable.ic_play)
-                TextButton(actions.destination, Modifier.heightIn(min = 48.dp)) { Text("Choisir une destination") }
+                BigButton(tr("Démarrer une sortie", "Start a ride"), actions.start, icon = R.drawable.ic_play)
+                TextButton(actions.destination, Modifier.heightIn(min = 48.dp)) { Text(tr("Choisir une destination", "Choose a destination")) }
             }
         }
     }
     if (confirmFinish) Confirm(
-        "Terminer la sortie ?",
-        if (r.stats.distance < 50) "Moins de 50 m parcourus : la sortie ne sera pas conservée." else "Elle sera ajoutée à vos sorties.",
-        "Terminer", onDismiss = { confirmFinish = false }, onConfirm = actions.finish,
+        tr("Terminer la sortie ?", "End this ride?"),
+        if (r.stats.distance < 50) tr("Moins de 50 m parcourus : la sortie ne sera pas conservée.", "Less than 50 m covered: the ride will not be kept.") else tr("Elle sera ajoutée à vos sorties.", "It will be added to your rides."),
+        tr("Terminer", "End"), onDismiss = { confirmFinish = false }, onConfirm = actions.finish,
     )
 }

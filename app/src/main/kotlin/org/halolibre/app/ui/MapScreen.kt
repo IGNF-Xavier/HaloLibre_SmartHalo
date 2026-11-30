@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.core.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -88,15 +89,15 @@ private fun SearchField(ui: MapUi, actions: MapActions) {
     TextField(
         value = ui.query, onValueChange = actions.query, singleLine = true,
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) actions.openSearch(true) },
-        placeholder = { Text("Où allez-vous ?") },
+        placeholder = { Text(tr("Où allez-vous ?", "Where to?")) },
         shape = CircleShape,
         leadingIcon = {
-            if (ui.searchOpen) IconButton({ focus.clearFocus(); actions.openSearch(false) }) { Glyph(R.drawable.ic_back, "Fermer la recherche") }
+            if (ui.searchOpen) IconButton({ focus.clearFocus(); actions.openSearch(false) }) { Glyph(R.drawable.ic_back, tr("Fermer la recherche", "Close search")) }
             else Glyph(R.drawable.ic_search, null)
         },
         trailingIcon = {
             if (ui.searching) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-            else if (ui.query.isNotEmpty()) IconButton({ actions.query("") }) { Glyph(R.drawable.ic_close, "Effacer") }
+            else if (ui.query.isNotEmpty()) IconButton({ actions.query("") }) { Glyph(R.drawable.ic_close, tr("Effacer", "Clear")) }
         },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
         // Le clavier se replie ; seul le bouton dédié interroge le service mondial.
@@ -125,42 +126,42 @@ private fun RoutePanel(selection: Selection, actions: MapActions, modifier: Modi
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(actions.clear) { Glyph(R.drawable.ic_close, "Retirer la destination") }
+                IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer la destination", "Remove destination")) }
             }
             Column(Modifier.padding(end = 8.dp)) {
                 val route = selection.route
                 when {
                     selection.loading -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 20.dp))
-                        Text("Calcul de l'itinéraire vélo…")
+                        Text(tr("Calcul de l'itinéraire vélo…", "Computing the bike route…"))
                     }
                     selection.problem != null -> {
                         Text(selection.problem, Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            QuietButton("Réessayer", actions.retry, Modifier.weight(1f))
-                            if (selection.place != null) QuietButton("Boussole", { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f))
+                            QuietButton(tr("Réessayer", "Try again"), actions.retry, Modifier.weight(1f))
+                            if (selection.place != null) QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f))
                         }
                     }
                     route != null -> {
                         Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                             Figure("Distance", Format.km(route.length), "km")
-                            Figure("Environ", "${estimatedMinutes(route.length)}", "min")
-                            Figure("Virages", "${route.maneuvers.size}", "")
+                            Figure(tr("Environ", "About"), "${estimatedMinutes(route.length)}", "min")
+                            Figure(tr("Virages", "Turns"), "${route.maneuvers.size}", "")
                         }
-                        BigButton("Démarrer le guidage", { actions.guide(GuideMode.TURNS) }, icon = R.drawable.ic_arrow)
+                        BigButton(tr("Démarrer le guidage", "Start guidance"), { actions.guide(GuideMode.TURNS) }, icon = R.drawable.ic_arrow)
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            QuietButton("Boussole", { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f), R.drawable.ic_locate)
-                            QuietButton("Exporter le GPX", actions.export, Modifier.weight(1f), R.drawable.ic_share)
+                            QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f), R.drawable.ic_locate)
+                            QuietButton(tr("Exporter le GPX", "Export GPX"), actions.export, Modifier.weight(1f), R.drawable.ic_share)
                         }
                         // Mentions demandées par le service d'itinéraire.
                         if (selection.place != null) {
                             Text(
-                                "Itinéraire : FOSSGIS, © contributeurs OpenStreetMap",
+                                tr("Itinéraire : FOSSGIS, © contributeurs OpenStreetMap", "Route: FOSSGIS, © OpenStreetMap contributors"),
                                 Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                "Corriger la carte", Modifier.clickable(onClick = actions.fixMap).padding(vertical = 8.dp),
+                                tr("Corriger la carte", "Fix the map"), Modifier.clickable(onClick = actions.fixMap).padding(vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -189,16 +190,16 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
                     val showRecent = ui.query.length < 3
                     LazyColumn(Modifier.padding(vertical = 4.dp)) {
                         if (showRecent && ui.recent.isEmpty()) item {
-                            Text("Saisissez une adresse, une gare, un lieu.", Modifier.padding(16.dp))
+                            Text(tr("Saisissez une adresse, une gare, un lieu.", "Type an address, a station, a place."), Modifier.padding(16.dp))
                         }
                         if (showRecent && ui.recent.isNotEmpty()) item {
-                            Text("Destinations récentes", Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Destinations récentes", "Recent destinations"), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
                         }
                         items(if (showRecent) ui.recent else ui.results) { place -> PlaceRow(place) { actions.pick(place) } }
                         if (!showRecent) item {
                             ui.searchNote?.let { Text(it, Modifier.padding(16.dp, 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             TextButton(actions.worldSearch, Modifier.padding(horizontal = 6.dp).heightIn(min = 48.dp)) {
-                                Text("Chercher hors de France (OpenStreetMap)")
+                                Text(tr("Chercher hors de France (OpenStreetMap)", "Search outside France (OpenStreetMap)"))
                             }
                         }
                     }
@@ -216,9 +217,9 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
                     onClick, Modifier.size(52.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) { Glyph(icon, label) }
-                tool(R.drawable.ic_layers, "Choisir le fond de carte") { choosingStyle = true }
-                tool(R.drawable.ic_import, "Importer un fichier GPX", actions.importGpx)
-                tool(R.drawable.ic_locate, "Me situer", actions.locate)
+                tool(R.drawable.ic_layers, tr("Choisir le fond de carte", "Choose the base map")) { choosingStyle = true }
+                tool(R.drawable.ic_import, tr("Importer un fichier GPX", "Import a GPX file"), actions.importGpx)
+                tool(R.drawable.ic_locate, tr("Me situer", "Find me"), actions.locate)
             }
         }
         // Mention obligatoire de la source des données.
@@ -240,7 +241,7 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
 @Composable
 fun StyleSheet(selected: MapStyle, choose: (MapStyle) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismiss) {
-        Text("Fond de carte", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+        Text(tr("Fond de carte", "Base map"), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
         MapStyle.entries.forEach { style ->
             SettingRow(style.title, style.summary, onClick = { choose(style); onDismiss() }) {
                 RadioButton(style == selected, null)
