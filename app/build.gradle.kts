@@ -10,6 +10,9 @@ plugins {
 val signingFile = rootProject.file("signature/signature.properties")
 val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
 
+// -PsansAlertes : APK sans accès aux notifications (voir docs/COMPILER.md).
+val phoneAlerts = !providers.gradleProperty("sansAlertes").isPresent
+
 android {
     namespace = "org.halolibre.app"
     compileSdk = 36
@@ -19,10 +22,13 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = if (phoneAlerts) "0.1.0" else "0.1.0-sans-alertes"
+        buildConfigField("boolean", "PHONE_ALERTS", "$phoneAlerts")
         // Processeurs des téléphones ; retirez ce filtre pour un émulateur x86.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+
+    if (!phoneAlerts) sourceSets.getByName("release").manifest.srcFile("src/sansAlertes/AndroidManifest.xml")
 
     signingConfigs {
         if (signingFile.exists()) create("perso") {

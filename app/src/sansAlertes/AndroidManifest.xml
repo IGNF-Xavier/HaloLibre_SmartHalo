@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Variante « sans alertes » (-PsansAlertes) : retire l'accès aux notifications, une autorisation
+     pour laquelle Google Play Protect peut bloquer l'installation d'un APK hors boutique. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name=".notify.PhoneAlerts" tools:node="remove" />
+    </application>
+</manifest>

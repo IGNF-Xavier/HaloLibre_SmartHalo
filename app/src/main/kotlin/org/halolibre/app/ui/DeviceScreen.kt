@@ -1,5 +1,6 @@
 package org.halolibre.app.ui
 
+import org.halolibre.app.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -374,7 +375,7 @@ private fun RideSection(ui: DeviceUi, actions: DeviceActions) {
         SliderRow("Vitesse en bout de cadran", p.speedScaleKmh, 15..60, "km/h", 5) { v -> actions.prefs { it.copy(speedScaleKmh = v) } }
         SliderRow("Objectif de distance", p.goalKm, 0..100, "km", 1, zero = "aucun") { v -> actions.prefs { it.copy(goalKm = v) } }
         SliderRow("Poids, pour les calories", p.weightKg, 0..150, "kg", 1, zero = "non indiqué") { v -> actions.prefs { it.copy(weightKg = v) } }
-        SwitchRow(
+        if (BuildConfig.PHONE_ALERTS) SwitchRow(
             "Alertes d'appels et de messages",
             if (p.phoneAlerts && !ui.alertsAllowed) "Accès aux notifications à accorder dans les réglages Android"
             else "L'anneau clignote. Le contenu des notifications n'est pas lu.",

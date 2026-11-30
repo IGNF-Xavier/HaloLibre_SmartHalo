@@ -16,6 +16,7 @@ Sous Windows, remplacez `./gradlew` par `gradlew.bat`.
 ./gradlew :app:testDebugUnitTest    # sortie simulée, Santé Connect, démarrage, images des écrans
 ./gradlew :app:lintDebug            # analyse statique
 ./gradlew :app:assembleRelease      # APK dans app/build/outputs/apk/release/
+./gradlew :app:assembleRelease -PsansAlertes   # variante sans accès aux notifications
 ```
 
 La configuration Gradle charge aussi le module Android ; sans SDK, retirez temporairement `":app"` de `settings.gradle.kts` pour ne tester que `:core`.
@@ -64,3 +65,7 @@ git push -u origin main
 ```
 
 Pour diffuser l'application, joignez l'APK à une « Release » GitHub plutôt que de l'ajouter à l'historique Git.
+
+## Si l'installation de l'APK est bloquée
+
+Google Play Protect peut, sur certains marchés, [bloquer l'installation d'un APK hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare l'accès aux notifications. La variante `-PsansAlertes` ne le déclare pas ; elle perd les alertes d'appels et de messages. Les deux variantes ont le même identifiant et la même signature : l'une s'installe par-dessus l'autre.
