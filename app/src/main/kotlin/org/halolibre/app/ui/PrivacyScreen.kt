@@ -16,8 +16,11 @@ private fun topics() = listOf(
         tr("indiqué votre poids, une estimation des calories. Elle ne lit aucune donnée de santé.", "entered your weight, a calorie estimate. It reads no health data."),
     tr("Recherche d'adresses", "Address search") to tr("Le texte saisi est envoyé à la Géoplateforme (IGN), avec votre position arrondie à environ 1 km ", "What you type is sent to Géoplateforme (IGN, France), with your position rounded to about 1 km, ") +
         tr("pour classer les résultats. Le bouton « Chercher hors de France » l'envoie au service Nominatim d'OpenStreetMap.", "to rank the results. The “Search outside France” button sends it to OpenStreetMap's Nominatim service."),
-    tr("Itinéraires", "Routes") to tr("Les points de départ et d'arrivée sont envoyés au serveur de calcul de l'association FOSSGIS ", "Start and destination are sent to the routing server run by the FOSSGIS association ") +
-        "(routing.openstreetmap.de).",
+    tr("Itinéraires", "Routes") to tr("Les points de départ et d'arrivée sont envoyés aux serveurs de calcul de l'association FOSSGIS ", "Start and destination are sent to the routing servers run by the FOSSGIS association ") +
+        "(valhalla1.openstreetmap.de, routing.openstreetmap.de). " + GEOPF_WISH,
+    tr("Profil altimétrique", "Elevation profile") to tr("Des points pris le long du tracé sont envoyés à la Géoplateforme (IGN) pour en connaître l'altitude. ", "Points taken along the route are sent to Géoplateforme (IGN, France) to get their elevation. ") +
+        tr("Un fichier GPX qui contient déjà les altitudes n'est pas envoyé.", "A GPX file that already holds elevations is not sent."),
+    tr("Annonces vocales", "Voice announcements") to tr("Les phrases sont confiées au moteur de synthèse vocale choisi dans les réglages Android.", "Sentences are handed to the text-to-speech engine chosen in Android settings."),
     tr("Trajets enregistrés", "Saved routes") to tr("Les trajets que vous enregistrez, avec leur départ et leur arrivée, restent sur ce téléphone.", "The routes you save, with their start and destination, stay on this phone."),
     tr("Fonds de carte", "Base maps") to tr("Les zones affichées sont demandées à l'IGN ou à OpenFreeMap, selon le fond choisi.", "The areas on screen are requested from IGN or OpenFreeMap, depending on the base map."),
     tr("Notifications du téléphone", "Phone notifications") to tr("Si vous activez les alertes, seule la catégorie de la notification (appel ou message) est ", "If you turn alerts on, only the notification category (call or message) is ") +

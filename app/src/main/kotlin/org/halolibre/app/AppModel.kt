@@ -30,6 +30,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.halolibre.app.ble.LinkState
 import org.halolibre.app.data.Http
+import org.halolibre.app.ride.DemoRide
+import org.halolibre.app.ride.phoneBattery
 import org.halolibre.app.data.SecretStore
 import org.halolibre.app.health.HealthStatus
 import org.halolibre.app.ride.Guide
@@ -41,10 +43,16 @@ import org.halolibre.app.ui.HistoryUi
 import org.halolibre.app.ui.LaunchChoice
 import org.halolibre.app.ui.LaunchOption
 import org.halolibre.app.ui.MapUi
+import org.halolibre.app.ui.RouteOption
 import org.halolibre.app.ui.Selection
 import org.halolibre.core.AlarmMode
 import org.halolibre.core.AlarmReport
 import org.halolibre.core.Commands
+import org.halolibre.core.Demo
+import org.halolibre.core.PlannedRoute
+import org.halolibre.core.RouteKind
+import org.halolibre.core.sameTrackAs
+import org.halolibre.core.withElevation
 import org.halolibre.core.Export
 import org.halolibre.core.FrontMode
 import org.halolibre.core.Geo
@@ -118,8 +126,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Guidage prêt : l'activité le démarre dès qu'elle est à l'écran (Android l'exige pour le GPS). */
     val readyGuide = MutableStateFlow<Guide?>(null)
 
-    /** Accès au réseau et position de départ ; remplacés dans les tests. */
-    internal var fetch: suspend (String) -> String = { Http.get(it) }
+    private val planner = graph.planner
+
+    /** Mode guidon : l'écran plein qui reproduit l'anneau. */
+    var handlebar by mutableStateOf(false)
+        private set
+    /** Sortie simulée affichée par le mode guidon, ou null pour la sortie réelle. */
+    var demo by mutableStateOf<DemoRide?>(null)
+        private set
+
+    /** Position de départ ; remplacée dans les tests. */
     internal var locateForLaunch: suspend () -> Located? = ::launchPosition
 
     init {
@@ -470,21 +486,107 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         routeJob = viewModelScope.launch {
             val base = Selection(place.title, place.detail, place)
             val from = map.origin?.point ?: currentPosition()
-            val result = if (from == null) {
-                base.copy(problem = tr("Position de départ introuvable. Activez la localisation, ou choisissez un autre départ.", "Starting position not found. Turn on location, or choose another start."))
-            } else try {
-                base.copy(route = fetchRoute(from, place.point, place.title))
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                base.copy(problem = tr("Itinéraire impossible à calculer. Vérifiez la connexion, ou suivez la boussole.", "Could not compute a route. Check your connection, or follow the compass."))
-            }
-            map = map.copy(selection = result)
+            if (from == null) {
+                map = map.copy(selection = base.copy(problem = tr("Position de départ introuvable. Activez la localisation, ou choisissez un autre départ.", "Starting position not found. Turn on location, or choose another start.")))
+            } else propose(base, from, place)
         }
     }
 
-    private suspend fun fetchRoute(from: Point, to: Point, name: String) =
-        Online.parseRoute(fetch(Online.routeUrl(from, to, settings.value.routeServer)), name)
+    /**
+     * Les variantes arrivent l'une après l'autre : la première est utilisable aussitôt. Le serveur public
+     * admet une requête par seconde.
+     */
+    private suspend fun propose(base: Selection, from: Point, place: Place) {
+        val first = try {
+            planner.plan(from, place.point, RouteKind.BALANCED, place.title)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            map = map.copy(selection = base.copy(problem = tr("Itinéraire impossible à calculer. Vérifiez la connexion, ou suivez la boussole.", "Could not compute a route. Check your connection, or follow the compass.")))
+            return
+        }
+        if (first.kind == null) {
+            map = map.copy(
+                selection = base.copy(
+                    route = first.route, profileLoading = true,
+                    note = tr("Les variantes ne répondent pas : un seul itinéraire.", "Route options are not answering: single route only."),
+                ),
+            )
+            val profile = planner.profile(first.route, first)
+            updateSelection { it.copy(profile = profile, profileLoading = false) }
+            keepProfile()
+            return
+        }
+        val options = listOf(RouteOption(listOf(RouteKind.BALANCED), first.route, first.seconds))
+        map = map.copy(selection = base.copy(options = options, comparing = true).showing(0))
+        addProfile(first)
+        for (kind in RouteKind.entries - RouteKind.BALANCED) {
+            val found = try {
+                planner.variant(from, place.point, kind, place.title)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            val same = map.selection?.options?.indexOfFirst { it.route.sameTrackAs(found.route) } ?: -1
+            if (same >= 0) updateOption(same) { it.copy(kinds = it.kinds + kind) }
+            else {
+                updateSelection { it.copy(options = it.options + RouteOption(listOf(kind), found.route, found.seconds)) }
+                addProfile(found)
+            }
+        }
+        updateSelection { it.copy(comparing = false) }
+    }
+
+    private fun updateSelection(change: (Selection) -> Selection) {
+        map.selection?.let { map = map.copy(selection = change(it)) }
+    }
+
+    private fun updateOption(index: Int, change: (RouteOption) -> RouteOption) = updateSelection { s ->
+        val options = s.options.mapIndexed { i, o -> if (i == index) change(o) else o }
+        s.copy(options = options).showing(s.chosen)
+    }
+
+    private suspend fun addProfile(planned: PlannedRoute) {
+        val profile = planner.profile(planned.route, planned)
+        val index = map.selection?.options?.indexOfFirst { it.route === planned.route } ?: -1
+        if (index < 0) return
+        updateOption(index) { it.copy(profile = profile, profileLoading = false) }
+        keepProfile()
+    }
+
+    /** Un trajet enregistré avant l'arrivée de son profil le reçoit ensuite. */
+    private fun keepProfile() {
+        val saved = map.saved.mapNotNull { route ->
+            if (route.profile != null) return@mapNotNull null
+            val selection = map.selection ?: return@mapNotNull null
+            val profile = selection.options.firstOrNull { it.savedId == route.id }?.profile
+                ?: selection.profile.takeIf { selection.savedId == route.id }
+            profile?.let { route.copy(profile = it) }
+        }
+        for (updated in saved) if (write(updated)) {
+            map = map.copy(saved = map.saved.map { if (it.id == updated.id) updated else it })
+        }
+    }
+
+    /** Affiche une autre variante. */
+    fun choose(index: Int) {
+        val selection = map.selection ?: return
+        if (index == selection.chosen || index !in selection.options.indices) return
+        cancelLaunch()
+        map = map.copy(selection = selection.showing(index))
+    }
+
+    /** Profil d'un trajet qui n'en a pas encore : fichier importé ou trajet ancien. */
+    private fun loadProfile(route: Route) {
+        routeJob?.cancel()
+        routeJob = viewModelScope.launch {
+            val profile = planner.profile(route)
+            if (map.selection?.route !== route) return@launch
+            updateSelection { it.copy(profile = profile, profileLoading = false) }
+            keepProfile()
+        }
+    }
 
     fun retryRoute() {
         val place = map.selection?.place ?: return
@@ -523,7 +625,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (map.launching) return
         map = map.copy(launching = true, choice = null)
         launchJob = viewModelScope.launch {
-            val asIs = Guide(planned, GuideMode.TURNS, selection.place?.point)
+            val asIs = Guide(planned, GuideMode.TURNS, selection.place?.point, kind = selection.kind)
             val here = locateForLaunch()
             when {
                 here == null -> {
@@ -533,7 +635,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 Launch.onRoute(planned, here.point, here.accuracy) -> ready(asIs)
                 // Le départ était « Ma position » et l'on s'est déplacé : le trajet repart d'ici.
                 selection.place != null && map.origin == null -> try {
-                    ready(Guide(fetchRoute(here.point, selection.place.point, planned.name), GuideMode.TURNS, selection.place.point))
+                    val fresh = planner.plan(here.point, selection.place.point, selection.kind, planned.name).route
+                    ready(Guide(fresh, GuideMode.TURNS, selection.place.point, kind = selection.kind))
                     say(tr("Itinéraire recalculé depuis votre position.", "Route recalculated from your position."))
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -557,17 +660,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val choice = map.choice ?: return
         val selection = map.selection ?: return
         val planned = selection.route ?: return
-        if (option == LaunchOption.AS_IS) { ready(Guide(planned, GuideMode.TURNS, selection.place?.point)); return }
+        val kind = selection.kind
+        if (option == LaunchOption.AS_IS) { ready(Guide(planned, GuideMode.TURNS, selection.place?.point, kind = kind)); return }
         map = map.copy(launching = true, choice = null)
         launchJob = viewModelScope.launch {
             try {
                 ready(
                     if (option == LaunchOption.FROM_HERE) {
                         val end = selection.place?.point ?: planned.points.last()
-                        Guide(fetchRoute(choice.position, end, planned.name), GuideMode.TURNS, end)
+                        Guide(planner.plan(choice.position, end, kind, planned.name).route, GuideMode.TURNS, end, kind = kind)
                     } else {
-                        val approach = fetchRoute(choice.position, planned.points.first(), planned.name)
-                        Guide(approach.followedBy(planned), GuideMode.TURNS, selection.place?.point, tail = planned)
+                        val approach = planner.plan(choice.position, planned.points.first(), kind, planned.name).route
+                        Guide(approach.followedBy(planned), GuideMode.TURNS, selection.place?.point, tail = planned, kind = kind)
                     },
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -583,6 +687,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun begin(guide: Guide) {
         readyGuide.value = null
+        closeHandlebar()
         graph.ride.start(guide)
         clearSelection()
         tab = Tab.RIDE
@@ -599,8 +704,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val target = s.place?.point
         return when {
             mode == GuideMode.COMPASS && target != null ->
-                Guide(s.route ?: Route(listOf(position ?: target, target), name = s.title), mode, target)
-            s.route != null -> Guide(s.route, mode, target)
+                Guide(s.route ?: Route(listOf(position ?: target, target), name = s.title), mode, target, kind = s.kind)
+            s.route != null -> Guide(s.route, mode, target, kind = s.kind)
             else -> null
         }
     }
@@ -626,9 +731,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }.onSuccess { route ->
                 map = map.copy(
                     searchOpen = false, origin = null, searchFor = Endpoint.DESTINATION, planning = false, tapFor = null,
-                    selection = Selection(route.name.ifBlank { tr("Trajet importé", "Imported route") }, tr("Fichier GPX", "GPX file"), route = route),
+                    selection = Selection(
+                        route.name.ifBlank { tr("Trajet importé", "Imported route") }, tr("Fichier GPX", "GPX file"),
+                        route = route, profileLoading = true,
+                    ),
                 )
                 tab = Tab.MAP
+                loadProfile(route)
             }.onFailure { say(tr("Ce fichier n'a pas pu être lu. Choisissez un fichier GPX contenant une trace ou un itinéraire.", "This file could not be read. Choose a GPX file containing a track or a route.")) }
         }
     }
@@ -639,7 +748,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val route = map.selection?.route ?: return null
         val selection = map.selection!!
         val title = selection.savedTitle ?: selection.title
-        return ExportFile("${fileName(title)}.gpx", GPX_TYPE, Export.routeGpx(Route(route.points, route.maneuvers, title)))
+        val named = Route(route.points, route.maneuvers, title)
+        val complete = selection.profile?.let { named.withElevation(it) } ?: named
+        return ExportFile("${fileName(title)}.gpx", GPX_TYPE, Export.routeGpx(complete))
     }
 
     // ---- Trajets enregistrés ----
@@ -659,14 +770,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val title = SavedRoute.title(typed, selection.title)
         // « Ma position » change à chaque fois : on garde le point d'où le tracé a été calculé.
         val origin = selection.place?.let { map.origin ?: Place(SAVED_START, route.points.first(), coordinates(route.points.first())) }
-        val saved = SavedRoute(freeId(), title, route, origin, selection.place)
+        val saved = SavedRoute(freeId(), title, route, origin, selection.place, selection.kind, selection.profile)
         if (write(saved)) {
-            map = map.copy(
-                saved = listOf(saved) + map.saved,
-                selection = selection.copy(savedId = saved.id, savedTitle = title),
-            )
+            map = map.copy(saved = listOf(saved) + map.saved)
+            markSaved(saved.id, title)
             say(tr("Trajet enregistré.", "Route saved."))
         }
+    }
+
+    /** Note sur l'itinéraire affiché (et sa variante) qu'il est enregistré sous ce titre. */
+    private fun markSaved(id: Long, title: String) = updateSelection { s ->
+        val options = s.options.mapIndexed { i, o -> if (i == s.chosen) o.copy(savedId = id, savedTitle = title) else o }
+        s.copy(options = options, savedId = id, savedTitle = title)
     }
 
     private fun freeId(): Long = maxOf(System.currentTimeMillis(), (map.saved.maxOfOrNull { it.id } ?: 0) + 1)
@@ -679,9 +794,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val old = map.saved.firstOrNull { it.id == id } ?: return
         val renamed = old.copy(title = SavedRoute.title(typed, old.destination?.title ?: old.title))
         if (!write(renamed)) return
-        val selection = map.selection?.let {
-            if (it.savedId != id) it
-            else it.copy(savedTitle = renamed.title, title = if (it.place == null) renamed.title else it.title)
+        val selection = map.selection?.let { s ->
+            val options = s.options.map { if (it.savedId == id) it.copy(savedTitle = renamed.title) else it }
+            if (s.savedId != id) s.copy(options = options)
+            else s.copy(options = options, savedTitle = renamed.title, title = if (s.place == null) renamed.title else s.title)
         }
         map = map.copy(saved = map.saved.map { if (it.id == id) renamed else it }, selection = selection)
     }
@@ -689,7 +805,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun deleteRoute(id: Long) {
         graph.routes.delete(id)
         // Le trajet reste affiché s'il est ouvert : il redevient simplement non enregistré.
-        val selection = map.selection?.let { if (it.savedId == id) it.copy(savedId = null, savedTitle = null) else it }
+        val selection = map.selection?.let { s ->
+            val options = s.options.map { if (it.savedId == id) it.copy(savedId = null, savedTitle = null) else it }
+            if (s.savedId == id) s.copy(options = options, savedId = null, savedTitle = null) else s.copy(options = options)
+        }
         map = map.copy(saved = map.saved.filter { it.id != id }, selection = selection)
     }
 
@@ -701,11 +820,41 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             searchOpen = false, searchFor = Endpoint.DESTINATION, planning = false, tapFor = null, origin = saved.origin,
             selection = Selection(
                 place?.title ?: saved.title, place?.detail ?: tr("Trace GPX", "GPX track"), place, saved.route,
-                savedId = saved.id, savedTitle = saved.title,
+                savedId = saved.id, savedTitle = saved.title, kind = saved.kind,
+                profile = saved.profile, profileLoading = saved.profile == null,
             ),
         )
         tab = Tab.MAP
+        if (saved.profile == null) loadProfile(saved.route)
     }
+
+    // ---- Mode guidon ----
+
+    fun openHandlebar() { handlebar = true }
+
+    /** Démonstration : le long du trajet affiché sur la carte, à défaut d'un parcours d'exemple. */
+    fun openDemo() {
+        if (graph.ride.state.value.active) return
+        demo?.stop()
+        val route = map.selection?.route ?: Demo.route()
+        demo = DemoRide(
+            route, settings, graph.ride.cues, viewModelScope, BuildConfig.PHONE_ALERTS,
+        ) { phoneBattery(getApplication()) }.also { it.start() }
+        handlebar = true
+    }
+
+    fun closeHandlebar() {
+        handlebar = false
+        demo?.stop()
+        demo = null
+    }
+
+    fun voice(on: Boolean) {
+        settings.update { it.copy(voice = on) }
+        if (!on) graph.ride.cues.silence()
+    }
+
+    fun vibration(on: Boolean) = settings.update { it.copy(vibration = on) }
 
     // ---- Sorties ----
 

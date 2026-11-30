@@ -32,6 +32,8 @@ fun numeral(size: Int, weight: FontWeight = FontWeight.Bold) = TextStyle(
 data class Signal(
     val sign: Color, val onSign: Color, val turn: Color, val cruise: Color, val warn: Color, val unlit: Color,
     val alert: Color = Color(0xFFFFB000), val onAlert: Color = Color(0xFF1F1400),
+    /** Les autres couleurs de l'anneau : le blanc des minutes et des alertes (foncé sur fond clair). */
+    val minute: Color = Color(0xFF121C33), val goal: Color = Color(0xFF8B2FC9), val danger: Color = Color(0xFFC01F36),
 )
 
 private val DaySignal = Signal(
@@ -41,6 +43,7 @@ private val DaySignal = Signal(
 private val NightSignal = Signal(
     sign = Color(0xFF2456D6), onSign = Color.White, turn = Color(0xFF3DE59B), cruise = Color(0xFF6E9BFF),
     warn = Color(0xFFFFB429), unlit = Color(0xFF263858),
+    minute = Color(0xFFF4F7FF), goal = Color(0xFFC77BFF), danger = Color(0xFFFF5A6E),
 )
 
 val LocalSignal = staticCompositionLocalOf { DaySignal }

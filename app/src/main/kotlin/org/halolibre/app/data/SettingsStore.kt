@@ -12,6 +12,7 @@ import org.halolibre.core.Online
 import org.halolibre.core.Place
 import org.halolibre.core.Point
 import org.halolibre.core.TapAction
+import org.halolibre.core.Valhalla
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -38,6 +39,10 @@ data class Prefs(
     val parkedAt: Long = 0,
     val recent: List<Place> = emptyList(),
     val routeServer: String = Online.ROUTE_SERVER,
+    val proposalServer: String = Valhalla.SERVER,
+    /** Annonces parlées et vibrations pendant un guidage, écran éteint compris. */
+    val voice: Boolean = true,
+    val vibration: Boolean = true,
     val gestures: Map<String, TapAction> = Gestures.DEFAULT,
 )
 
@@ -77,6 +82,9 @@ class SettingsStore(context: Context) {
             parkedAt = sp.getLong("gare_quand", 0),
             recent = readPlaces(sp.getString("recents", null)),
             routeServer = sp.getString("serveur_itineraire", null) ?: d.routeServer,
+            proposalServer = sp.getString("serveur_variantes", null) ?: d.proposalServer,
+            voice = sp.getBoolean("annonces", d.voice),
+            vibration = sp.getBoolean("vibrations", d.vibration),
             gestures = Gestures.decode(sp.getString("tapotements", null)),
         )
     }
@@ -91,6 +99,7 @@ class SettingsStore(context: Context) {
         .putBoolean("sons_tactiles", p.touchSounds)
         .putString("gare", p.parked?.let { "${it.lat};${it.lon}" }).putLong("gare_quand", p.parkedAt)
         .putString("recents", writePlaces(p.recent)).putString("serveur_itineraire", p.routeServer)
+        .putString("serveur_variantes", p.proposalServer).putBoolean("annonces", p.voice).putBoolean("vibrations", p.vibration)
         .putString("tapotements", Gestures.encode(p.gestures))
         .apply()
 

@@ -20,6 +20,7 @@ import org.halolibre.app.ble.LinkState
 import org.halolibre.app.data.RideDisplay
 import org.halolibre.app.ride.GuideMode
 import org.halolibre.app.ride.RideState
+import org.halolibre.app.ride.RingOverlay
 import org.halolibre.core.Guidance
 
 data class RideUi(
@@ -41,11 +42,21 @@ data class RideActions(
     val stopGuide: () -> Unit = {},
     val toggleLight: () -> Unit = {},
     val showClock: () -> Unit = {},
+    val handlebar: () -> Unit = {},
+    val demo: () -> Unit = {},
 )
 
 fun ringFor(ui: RideUi): Ring {
     val r = ui.ride
     val nav = r.nav
+    when (val o = r.overlay) {
+        is RingOverlay.Clock -> return Ring.Clock(o.hour, o.minute)
+        is RingOverlay.Battery -> return Ring.Battery(o.percent)
+        is RingOverlay.Goal -> return Ring.Goal(o.fraction)
+        is RingOverlay.GoalReached -> return Ring.Celebration
+        is RingOverlay.Alert -> return Ring.Alert(o.call)
+        null -> Unit
+    }
     return when {
         r.arrived -> Ring.Arrived
         r.rerouting || nav?.offRoute == true -> Ring.Lost
@@ -78,12 +89,11 @@ fun ConnectionChip(link: LinkState, battery: Int?, onClick: () -> Unit) {
     }
 }
 
-/** Panneau de direction, sur le modèle de la signalisation routière. */
-@Composable
-private fun DirectionSign(ui: RideUi, onStop: () -> Unit) {
-    val signal = LocalSignal.current
-    val r = ui.ride
-    val guide = r.guide ?: return
+/** La consigne du moment : une grande valeur, une phrase et, s'il y a lieu, la direction. */
+data class Direction(val big: String, val line: String, val angle: Int?)
+
+fun directionOf(r: RideState): Direction? {
+    val guide = r.guide ?: return null
     val nav = r.nav
     val (big, line, angle) = when {
         r.arrived -> Triple(tr("Arrivé", "Arrived"), guide.route.name.ifBlank { tr("Destination atteinte", "Destination reached") }, null)
@@ -97,6 +107,17 @@ private fun DirectionSign(ui: RideUi, onStop: () -> Unit) {
         nav != null -> Triple(Format.distance(nav.remaining), tr("Continuez jusqu'à l'arrivée", "Carry on to your destination"), 0)
         else -> Triple("GPS…", tr("En attente d'une position précise", "Waiting for an accurate position"), null)
     }
+    return Direction(big, line, angle)
+}
+
+/** Panneau de direction, sur le modèle de la signalisation routière. */
+@Composable
+private fun DirectionSign(ui: RideUi, onStop: () -> Unit) {
+    val signal = LocalSignal.current
+    val r = ui.ride
+    val guide = r.guide ?: return
+    val nav = r.nav
+    val (big, line, angle) = directionOf(r) ?: return
     val attention = !r.arrived && (r.rerouting || nav?.offRoute == true)
     Surface(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
@@ -138,7 +159,8 @@ fun RideScreen(ui: RideUi, actions: RideActions, modifier: Modifier = Modifier) 
                 val side = minOf(maxWidth, maxHeight, 360.dp)
                 // La vitesse suit la taille de l'anneau, indépendamment de la taille de police du système.
                 val speedSize = with(LocalDensity.current) { (side * 0.33f).toSp() }
-                HaloDial(ringFor(ui), tr("Vitesse ${Format.speed(r.stats.speed)} kilomètres par heure", "Speed ${Format.speed(r.stats.speed)} kilometres per hour"), Modifier.size(side)) {
+                val ring = ringFor(ui)
+                HaloDial(ring, tr("Vitesse ${Format.speed(r.stats.speed)} kilomètres par heure", "Speed ${Format.speed(r.stats.speed)} kilometres per hour"), Modifier.size(side), ringPhase(ring)) {
                     Text(Format.speed(r.stats.speed), style = numeral(100).copy(fontSize = speedSize, lineHeight = speedSize))
                     if (side > 170.dp) Text(
                         "km/h", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -179,10 +201,16 @@ fun RideScreen(ui: RideUi, actions: RideActions, modifier: Modifier = Modifier) 
                 Spacer(Modifier.height(10.dp))
             }
             if (r.active) {
-                BigButton(tr("Terminer la sortie", "End ride"), { confirmFinish = true }, icon = R.drawable.ic_stop, danger = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    QuietButton(tr("Mode guidon", "Handlebar mode"), actions.handlebar, Modifier.weight(1f).heightIn(min = 60.dp), R.drawable.ic_ring)
+                    BigButton(tr("Terminer", "End ride"), { confirmFinish = true }, Modifier.weight(1f), icon = R.drawable.ic_stop, danger = true)
+                }
             } else {
                 BigButton(tr("Démarrer une sortie", "Start a ride"), actions.start, icon = R.drawable.ic_play)
-                TextButton(actions.destination, Modifier.heightIn(min = 48.dp)) { Text(tr("Choisir une destination", "Choose a destination")) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(actions.destination, Modifier.heightIn(min = 48.dp)) { Text(tr("Choisir une destination", "Choose a destination")) }
+                    TextButton(actions.demo, Modifier.heightIn(min = 48.dp)) { Text(tr("Démo du guidon", "Handlebar demo")) }
+                }
             }
         }
     }

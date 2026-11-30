@@ -94,6 +94,7 @@ fun DeviceScreen(ui: DeviceUi, actions: DeviceActions, modifier: Modifier = Modi
         }
         TapSection(ui, actions)
         RideSection(ui, actions)
+        GuidanceSection(ui, actions)
         SharingSection(ui, actions)
     }
 }
@@ -382,6 +383,24 @@ private fun RideSection(ui: DeviceUi, actions: DeviceActions) {
             else tr("L'anneau clignote. Le contenu des notifications n'est pas lu.", "The ring flashes. Notification content is not read."),
             p.phoneAlerts && ui.alertsAllowed, actions.phoneAlerts,
         )
+    }
+}
+
+@Composable
+private fun GuidanceSection(ui: DeviceUi, actions: DeviceActions) {
+    val p = ui.prefs
+    SectionTitle(tr("Annonces de guidage", "Guidance announcements"))
+    Group {
+        SwitchRow(
+            tr("Voix", "Voice"),
+            tr("Les virages sont annoncés par la synthèse vocale du téléphone, écran éteint compris.", "Turns are spoken by your phone's text-to-speech, even with the screen off."),
+            p.voice,
+        ) { v -> actions.prefs { it.copy(voice = v) } }
+        SwitchRow(
+            tr("Vibrations", "Vibration"),
+            tr("Deux impulsions pour tourner à droite, trois pour tourner à gauche.", "Two pulses to turn right, three to turn left."),
+            p.vibration,
+        ) { v -> actions.prefs { it.copy(vibration = v) } }
     }
 }
 

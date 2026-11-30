@@ -50,7 +50,7 @@ Changer de clé oblige à désinstaller l'application, ce qui efface l'historiqu
 
 | Dossier | Contenu |
 |---|---|
-| `core/` | Kotlin sans dépendance Android : protocole, guidage, GPX, enregistrement, services en ligne |
+| `core/` | Kotlin sans dépendance Android : protocole, guidage, annonces, itinéraires, profil altimétrique, GPX, enregistrement, services en ligne |
 | `app/…/ble`, `ride`, `health`, `notify`, `data` | Couche Android |
 | `app/…/ui` | Écrans Compose, sans état propre à la plateforme |
 | `app/…/map` | Carte MapLibre |
@@ -69,4 +69,4 @@ La carte (bibliothèque native) et le Bluetooth réel ne sont pas couverts par l
 
 Google Play Protect peut, sur certains marchés, [bloquer l'installation d'un APK hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare l'accès aux notifications. La variante `-PsansAlertes` ne le déclare pas ; elle perd les alertes d'appels et de messages. Les deux variantes ont le même identifiant et la même signature : l'une s'installe par-dessus l'autre.
 
-Pour garder les alertes, on peut essayer d'installer l'APK complet depuis un ordinateur avec [ADB](https://developer.android.com/tools/releases/platform-tools) : `adb install -r HaloLibre-0.3.0.apk`. Ce n'est pas garanti sur tous les téléphones. Si Android grise ensuite l'accès aux notifications, voir [les paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr).
+Pour garder les alertes, on peut essayer d'installer l'APK complet depuis un ordinateur avec [ADB](https://developer.android.com/tools/releases/platform-tools) : `adb install -r HaloLibre-0.4.0.apk`. Ce n'est pas garanti sur tous les téléphones. Si Android grise ensuite l'accès aux notifications, voir [les paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr).

@@ -1,6 +1,8 @@
 package org.halolibre.app.ride
 
 import android.content.Context
+import android.os.BatteryManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,11 +12,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.halolibre.app.ble.HaloConnection
-import org.halolibre.app.data.Http
+import org.halolibre.app.data.RoutePlanner
 import org.halolibre.app.data.RideDisplay
 import org.halolibre.app.data.RideStore
 import org.halolibre.app.data.SettingsStore
+import org.halolibre.core.Announcer
 import org.halolibre.core.Commands
+import org.halolibre.core.Cue
 import org.halolibre.core.Fix
 import org.halolibre.core.FrontMode
 import org.halolibre.core.Geo
@@ -25,11 +29,11 @@ import org.halolibre.core.Hsl
 import org.halolibre.core.NavUpdate
 import org.halolibre.core.Navigator
 import org.halolibre.core.Note
-import org.halolibre.core.Online
 import org.halolibre.core.Point
 import org.halolibre.core.RideRecorder
 import org.halolibre.core.RideStats
 import org.halolibre.core.Route
+import org.halolibre.core.RouteKind
 import org.halolibre.core.Sun
 import org.halolibre.core.TapAction
 import org.halolibre.core.followedBy
@@ -49,6 +53,8 @@ data class Guide(
     val destination: Point? = null,
     /** Trajet préparé à rejoindre : [route] commence alors par l'approche jusqu'à son départ. */
     val tail: Route? = null,
+    /** Variante choisie : un recalcul garde les mêmes préférences. */
+    val kind: RouteKind? = null,
 )
 
 data class RideState(
@@ -62,6 +68,7 @@ data class RideState(
     val pointer: Int? = null,
     val rerouting: Boolean = false,
     val arrived: Boolean = false,
+    val overlay: RingOverlay? = null,
 ) {
     val active get() = startedAt != null
 }
@@ -72,6 +79,7 @@ class RideController(
     private val halo: HaloConnection,
     private val settings: SettingsStore,
     private val rides: RideStore,
+    private val planner: RoutePlanner,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(RideState())
@@ -89,8 +97,9 @@ class RideController(
     private var lightDecided = false
     private var jobs = mutableListOf<Job>()
     var onFinished: (Long) -> Unit = {}
-    /** Accès au service d'itinéraire ; remplacé dans les tests. */
-    internal var fetch: suspend (String) -> String = { Http.get(it) }
+    /** Voix et vibreur ; remplacés dans les tests. */
+    internal var cues: CueOutput = PhoneCues(context)
+    private var announcer = Announcer()
 
     init {
         // Les tapotements agissent dès que le SmartHalo est connecté, en sortie ou non.
@@ -113,11 +122,22 @@ class RideController(
 
     fun setGuide(guide: Guide?) {
         navigator = guide?.takeIf { it.mode == GuideMode.TURNS }?.let { Navigator(it.route) }
+        announcer = Announcer()
+        if (guide != null && settings.value.voice) cues.prepare()
         lastSent = null
         _state.update { it.copy(guide = guide, nav = null, pointer = null, arrived = false, rerouting = false) }
     }
 
+    private fun deliver(cue: Cue?) {
+        if (cue == null) return
+        if (settings.value.vibration) cue.buzz?.let(cues::vibrate)
+        if (settings.value.voice && cue.speech.isNotEmpty()) cues.speak(cue.speech)
+    }
+
+    val voiceMissing get() = cues.voiceMissing
+
     fun stopGuide() {
+        cues.silence()
         setGuide(null)
         scope.launch { halo.show(Commands.navOff()); halo.show(Commands.pointerOff()) }
     }
@@ -141,6 +161,7 @@ class RideController(
         else _state.value.position?.let { at ->
             settings.update { it.copy(parked = at, parkedAt = System.currentTimeMillis()) }
         }
+        // Une annonce en cours (l'arrivée, par exemple) se termine ; rien d'autre ne suivra.
         _state.update { RideState(position = it.position) }
         if (worthKeeping) onFinished(id)
     }
@@ -163,6 +184,11 @@ class RideController(
                 pointer = Geo.normalize(Geo.bearing(fix.point, target) - (heading ?: 0.0)).toInt()
                 if (Geo.distance(fix.point, target) < 30) arrived = true
             }
+        }
+        val firstArrival = arrived && !_state.value.arrived
+        when {
+            nav != null -> deliver(announcer.on(nav, fix.speed ?: recorder.stats.speed))
+            firstArrival -> deliver(Announcer.arrived())
         }
         _state.update {
             it.copy(
@@ -187,12 +213,19 @@ class RideController(
         lastReroute = now
         _state.update { it.copy(rerouting = true) }
         scope.launch {
-            val route = runCatching {
-                val found = Online.parseRoute(fetch(Online.routeUrl(from, target, settings.value.routeServer)), guide.route.name)
+            val route = try {
+                val found = planner.plan(from, target, guide.kind, guide.route.name).route
                 if (tail != null) found.followedBy(tail) else found
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             if (_state.value.guide === guide) {
-                if (route != null) setGuide(guide.copy(route = route, tail = tail)) else _state.update { it.copy(rerouting = false) }
+                if (route != null) {
+                    setGuide(guide.copy(route = route, tail = tail))
+                    deliver(Announcer.rerouted())
+                } else _state.update { it.copy(rerouting = false) }
             }
         }
     }
@@ -228,15 +261,16 @@ class RideController(
         val goal = settings.value.goalKm
         if (goalCelebrated || goal <= 0 || recorder.stats.distance < goal * 1000) return
         goalCelebrated = true
-        overlay(4000) {
+        overlay(4000, RingOverlay.GoalReached()) {
             halo.show(Commands.notification(Hsl.GREEN, Hsl.PURPLE, 200, 400, 200, 100, 3))
             halo.show(Commands.playSound(40, listOf(Note(784, 120), Note(988, 120), Note(1319, 250))))
         }
     }
 
     /** Montre autre chose quelques secondes, puis revient à l'affichage de la sortie. */
-    private fun overlay(ms: Long, block: suspend () -> Unit) {
+    private fun overlay(ms: Long, shown: RingOverlay, block: suspend () -> Unit) {
         overlayUntil = System.currentTimeMillis() + ms
+        mirror(ms, shown)
         scope.launch {
             halo.show(Commands.navOff())
             halo.show(Commands.pointerOff())
@@ -249,16 +283,44 @@ class RideController(
         }
     }
 
+    /** Reproduit à l'écran ce que l'anneau montre, le même temps que lui. */
+    private fun mirror(ms: Long, shown: RingOverlay) {
+        _state.update { it.copy(overlay = shown) }
+        scope.launch {
+            delay(ms)
+            _state.update { if (it.overlay === shown) it.copy(overlay = null) else it }
+        }
+    }
+
     /** Exécute l'action associée au rythme reçu. */
     fun onTouch(taps: List<Boolean>) = perform(Gestures.resolve(settings.value.gestures, Gestures.key(taps)))
+
+    /**
+     * Les mêmes rythmes tapés sur l'écran du mode guidon. Contrairement au capteur du SmartHalo, l'écran
+     * n'a rien fait de lui-même : l'action attribuée est donc exécutée telle quelle.
+     */
+    fun onScreenTaps(taps: List<Boolean>): TapAction {
+        val action = settings.value.gestures[Gestures.key(taps)] ?: TapAction.NONE
+        perform(action)
+        return action
+    }
+
+    private fun batteryShown(): RingOverlay.Battery {
+        val device = if (halo.ready) halo.device.value?.battery else null
+        if (device != null) return RingOverlay.Battery(device, ofPhone = false)
+        return RingOverlay.Battery(phoneBattery(context), ofPhone = true)
+    }
+
+    private fun goalFraction() = (recorder.stats.distance / (settings.value.goalKm * 1000.0)).toFloat().coerceIn(0f, 1f)
 
     private fun perform(action: TapAction) {
         when (action) {
             TapAction.NONE -> Unit
             TapAction.CLOCK -> showClock()
             TapAction.GOAL ->
-                if (settings.value.goalKm > 0) overlay(4500) { halo.show(goalRing()) } else perform(TapAction.BATTERY)
-            TapAction.BATTERY -> overlay(4000) { halo.show(Commands.showBattery()) }
+                if (settings.value.goalKm > 0) overlay(4500, RingOverlay.Goal(goalFraction())) { halo.show(goalRing()) }
+                else perform(TapAction.BATTERY)
+            TapAction.BATTERY -> overlay(4000, batteryShown()) { halo.show(Commands.showBattery()) }
             TapAction.LIGHT -> scope.launch {
                 halo.refreshState()
                 val on = halo.device.value?.frontEnabled ?: return@launch
@@ -297,7 +359,12 @@ class RideController(
     fun showClock() {
         val c = Calendar.getInstance()
         val message = Commands.clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
-        if (_state.value.active) overlay(4500) { halo.show(message) } else scope.launch { halo.show(message) }
+        val shown = RingOverlay.Clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        if (_state.value.active) overlay(4500, shown) { halo.show(message) }
+        else {
+            mirror(4500, shown)
+            scope.launch { halo.show(message) }
+        }
     }
 
     private fun autoLight(fix: Fix) {
@@ -311,6 +378,10 @@ class RideController(
     fun phoneAlert(call: Boolean) {
         if (!_state.value.active) return
         val color = if (call) Hsl.BLUE else Hsl.PURPLE
-        overlay(2500) { halo.show(Commands.notification(color, Hsl.WHITE, 150, 300, 150, 150, if (call) 3 else 2)) }
+        overlay(2500, RingOverlay.Alert(call)) { halo.show(Commands.notification(color, Hsl.WHITE, 150, 300, 150, 150, if (call) 3 else 2)) }
     }
 }
+
+/** Niveau de la batterie du téléphone, de 0 à 100. */
+fun phoneBattery(context: Context): Int =
+    context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)

@@ -1,7 +1,18 @@
 package org.halolibre.app.ui
 
 import org.halolibre.core.tr
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,11 +37,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.halolibre.app.R
+import org.halolibre.app.map.MapMargins
 import org.halolibre.app.ride.GuideMode
 import org.halolibre.core.MapStyle
 import org.halolibre.core.Place
 import org.halolibre.core.Point
+import org.halolibre.core.Profile
+import org.halolibre.core.RouteKind
 import org.halolibre.core.Route
 import org.halolibre.core.SavedRoute
 
@@ -45,7 +60,42 @@ data class Selection(
     /** Renseignés quand le trajet affiché est enregistré. */
     val savedId: Long? = null,
     val savedTitle: String? = null,
-)
+    /** Les variantes proposées ; vide pour un fichier, un trajet enregistré ou le service de secours. */
+    val options: List<RouteOption> = emptyList(),
+    val chosen: Int = 0,
+    /** D'autres variantes sont encore en cours de calcul. */
+    val comparing: Boolean = false,
+    /** Explique pourquoi une seule proposition est affichée. */
+    val note: String? = null,
+    /** Préférences de l'itinéraire affiché, reprises en cas de recalcul. */
+    val kind: RouteKind? = null,
+    /** Durée estimée par le service, en secondes. */
+    val seconds: Int? = null,
+    val profile: Profile? = null,
+    val profileLoading: Boolean = false,
+) {
+    /** La variante [index] devient l'itinéraire affiché. */
+    fun showing(index: Int): Selection {
+        val o = options.getOrNull(index) ?: return this
+        return copy(
+            chosen = index, route = o.route, kind = o.kinds.first(), seconds = o.seconds, profile = o.profile,
+            profileLoading = o.profileLoading, savedId = o.savedId, savedTitle = o.savedTitle,
+        )
+    }
+}
+
+/** Une variante proposée ; [kinds] en compte plusieurs quand elles suivent le même chemin. */
+data class RouteOption(
+    val kinds: List<RouteKind>,
+    val route: Route,
+    val seconds: Int? = null,
+    val profile: Profile? = null,
+    val profileLoading: Boolean = true,
+    val savedId: Long? = null,
+    val savedTitle: String? = null,
+) {
+    val title get() = kinds.joinToString(" · ") { it.title }
+}
 
 enum class Endpoint { ORIGIN, DESTINATION }
 
@@ -115,6 +165,13 @@ data class MapActions(
     val openSaved: (SavedRoute) -> Unit = {},
     val renameSaved: (Long, String) -> Unit = { _, _ -> },
     val deleteSaved: (Long) -> Unit = {},
+    val choose: (Int) -> Unit = {},
+)
+
+/** Une attente assumée : le calcul d'itinéraire à vélo viendrait compléter les services de l'IGN. */
+val GEOPF_WISH get() = tr(
+    "Nous sommes fortement en attente d'un calcul d'itinéraire à vélo par la Géoplateforme.",
+    "We are strongly awaiting bicycle routing from the Géoplateforme (IGN).",
 )
 
 /** Durée indicative à 16 km/h, allure tranquille en ville. */
@@ -307,7 +364,8 @@ private fun SavedRow(saved: SavedRoute, onOpen: () -> Unit, onRename: () -> Unit
         Column(Modifier.weight(1f)) {
             Text(saved.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val from = saved.origin?.title
-            val distance = "${Format.km(saved.route.length)} km"
+            val climb = saved.profile?.let { tr(" · D+ ${it.ascent.roundToInt()} m", " · up ${it.ascent.roundToInt()} m") }.orEmpty()
+            val distance = "${Format.km(saved.route.length)} km$climb"
             Text(
                 if (from == null) distance else tr("$distance, départ : $from", "$distance, from: $from"),
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -324,99 +382,182 @@ private fun SavedRow(saved: SavedRoute, onOpen: () -> Unit, onRename: () -> Unit
     }
 }
 
+private fun minutes(seconds: Int?, meters: Double) = seconds?.let { maxOf(1, (it + 30) / 60) } ?: estimatedMinutes(meters)
+
 @Composable
-private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, compact: Boolean, modifier: Modifier) {
+private fun OptionCard(option: RouteOption, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        Modifier.width(150.dp).fillMaxHeight().selectable(selected, role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(option.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${minutes(option.seconds, option.route.length)} min · ${Format.km(option.route.length)} km",
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+            )
+            val profile = option.profile
+            Text(
+                when {
+                    profile != null -> tr("D+ ${profile.ascent.roundToInt()} m", "Up ${profile.ascent.roundToInt()} m")
+                    option.profileLoading -> tr("D+ …", "Up …")
+                    else -> tr("D+ inconnu", "Up: unknown")
+                },
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Proposals(selection: Selection, actions: MapActions, compact: Boolean) {
+    val state = rememberLazyListState()
+    // Deux lignes de titre et deux de chiffres, quelle que soit la taille de police du système.
+    val cards = with(androidx.compose.ui.platform.LocalDensity.current) { 82.sp.toDp() } + 16.dp
+    LazyRow(
+        Modifier.fillMaxWidth().height(cards).selectableGroup(), state = state,
+        horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 8.dp),
+    ) {
+        itemsIndexed(selection.options) { i, option -> OptionCard(option, i == selection.chosen) { actions.choose(i) } }
+        if (selection.comparing) item {
+            Column(Modifier.width(110.dp).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                Text(tr("Autres choix…", "More options…"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+    // Sur un petit écran, la place va au profil.
+    if (compact) return
+    val option = selection.options.getOrNull(selection.chosen) ?: return
+    Text(
+        if (option.kinds.size == 1) option.kinds.first().hint
+        else tr("Ces choix suivent le même chemin ici.", "These options follow the same way here."),
+        Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, compact: Boolean, maxHeight: Dp, modifier: Modifier) {
+    Surface(
+        modifier.fillMaxWidth().heightIn(max = maxHeight), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
-            // Pour un trajet calculé, départ et arrivée sont déjà affichés en haut de l'écran.
-            if (selection.place == null) Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).padding(top = 6.dp)) {
-                    Text(selection.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (selection.detail.isNotEmpty()) Text(
-                        selection.detail, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer la destination", "Remove destination")) }
-            }
-            var naming by remember { mutableStateOf(false) }
-            if (naming) TitleDialog(
-                if (selection.savedId == null) tr("Enregistrer le trajet", "Save route") else tr("Renommer le trajet", "Rename route"),
-                selection.savedTitle ?: selection.title,
-                if (selection.savedId == null) tr("Enregistrer", "Save") else tr("Renommer", "Rename"),
-                { naming = false }, actions.save,
-            )
-            Column(Modifier.padding(end = 8.dp)) {
-                val route = selection.route
-                // Pour un fichier importé, le titre figure déjà dans l'en-tête.
-                val saved = selection.savedTitle
-                when {
-                    selection.loading -> {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 20.dp))
-                        Text(tr("Calcul de l'itinéraire vélo…", "Computing the bike route…"))
-                    }
-                    selection.problem != null -> {
-                        Text(selection.problem, Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            QuietButton(tr("Réessayer", "Try again"), actions.retry, Modifier.weight(1f))
-                            if (selection.place != null) QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f))
-                        }
-                    }
-                    route != null -> {
-                        if (saved != null) Row(
-                            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Renommer", "Rename")) { naming = true }.heightIn(min = 44.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                tr("Enregistré : $saved", "Saved: $saved"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(tr("Renommer", "Rename"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                        Row(Modifier.padding(vertical = if (saved != null) 8.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                            Figure("Distance", Format.km(route.length), "km")
-                            Figure(tr("Environ", "About"), "${estimatedMinutes(route.length)}", "min")
-                            Figure(tr("Virages", "Turns"), "${route.maneuvers.size}", "")
-                        }
-                        BigButton(
-                            if (ui.launching) tr("Préparation du guidage…", "Preparing guidance…") else tr("Démarrer le guidage", "Start guidance"),
-                            { actions.guide(GuideMode.TURNS) }, icon = R.drawable.ic_arrow, enabled = !ui.launching,
-                        )
-                        if (ui.origin != null && !compact) Text(
-                            tr("Pas encore au départ ? Au lancement, vous pourrez partir d'ici.", "Not at the start yet? When you begin, you can leave from where you are."),
-                            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+        var naming by remember { mutableStateOf(false) }
+        if (naming) TitleDialog(
+            if (selection.savedId == null) tr("Enregistrer le trajet", "Save route") else tr("Renommer le trajet", "Rename route"),
+            selection.savedTitle ?: selection.title,
+            if (selection.savedId == null) tr("Enregistrer", "Save") else tr("Renommer", "Rename"),
+            { naming = false }, actions.save,
+        )
+        val route = selection.route
+        val ready = route != null && !selection.loading && selection.problem == null
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            // Le détail défile ; le bouton de départ reste toujours sous le pouce.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                // Pour un trajet calculé, départ et arrivée sont déjà affichés en haut de l'écran.
+                if (selection.place == null) Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                        Text(selection.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (selection.detail.isNotEmpty()) Text(
+                            selection.detail, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (saved == null) QuietButton(tr("Enregistrer", "Save"), { naming = true }, Modifier.weight(1.25f))
-                            QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1.1f))
-                            QuietButton(tr("Exporter GPX", "Export GPX"), actions.export, Modifier.weight(1.25f))
+                    }
+                    IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer la destination", "Remove destination")) }
+                }
+                Column(Modifier.padding(end = 8.dp)) {
+                    // Pour un fichier importé, le titre figure déjà dans l'en-tête.
+                    val saved = selection.savedTitle
+                    when {
+                        selection.loading -> {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 20.dp))
+                            Text(tr("Calcul de l'itinéraire vélo…", "Computing the bike route…"))
                         }
-                        // Mentions demandées par le service d'itinéraire.
-                        if (selection.place != null) {
-                            Text(
-                                tr("Itinéraire : FOSSGIS, © contributeurs OpenStreetMap", "Route: FOSSGIS, © OpenStreetMap contributors"),
-                                Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium,
+                        selection.problem != null -> {
+                            Text(selection.problem, Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                QuietButton(tr("Réessayer", "Try again"), actions.retry, Modifier.weight(1f))
+                                if (selection.place != null) QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f))
+                            }
+                        }
+                        route != null -> {
+                            if (saved != null) Row(
+                                Modifier.fillMaxWidth().clickable(onClickLabel = tr("Renommer", "Rename")) { naming = true }.heightIn(min = 44.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    tr("Enregistré : $saved", "Saved: $saved"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(tr("Renommer", "Rename"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                            if (selection.options.isNotEmpty()) Proposals(selection, actions, compact)
+                            else Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                                Figure("Distance", Format.km(route.length), "km")
+                                Figure(tr("Environ", "About"), "${minutes(selection.seconds, route.length)}", "min")
+                                Figure(tr("Virages", "Turns"), "${route.maneuvers.size}", "")
+                            }
+                            selection.note?.let {
+                                Text(it, Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.bodySmall, color = LocalSignal.current.warn)
+                            }
+                            val profile = selection.profile
+                            if (profile != null) ElevationChart(profile, Modifier.padding(top = 10.dp), height = if (compact) 40 else 60)
+                            else Text(
+                                if (selection.profileLoading) tr("Calcul du profil altimétrique…", "Computing the elevation profile…")
+                                else tr("Profil altimétrique indisponible pour ce trajet.", "No elevation profile for this route."),
+                                Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(
-                                tr("Corriger la carte", "Fix the map"), Modifier.clickable(onClick = actions.fixMap).padding(vertical = 8.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                            if (ui.origin != null && !compact) Text(
+                                tr("Pas encore au départ ? Au lancement, vous pourrez partir d'ici.", "Not at the start yet? When you begin, you can leave from where you are."),
+                                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (saved == null) QuietButton(tr("Enregistrer", "Save"), { naming = true }, Modifier.weight(1.25f))
+                                QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1.1f))
+                                QuietButton(tr("Exporter GPX", "Export GPX"), actions.export, Modifier.weight(1.25f))
+                            }
+                            // Mentions demandées par le service d'itinéraire.
+                            if (selection.place != null) {
+                                Text(
+                                    tr("Itinéraire : FOSSGIS, © contributeurs OpenStreetMap", "Route: FOSSGIS, © OpenStreetMap contributors"),
+                                    Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    tr("Corriger la carte", "Fix the map"), Modifier.clickable(onClick = actions.fixMap).padding(vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    GEOPF_WISH, style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
             }
+            if (ready) BigButton(
+                if (ui.launching) tr("Préparation du guidage…", "Preparing guidance…") else tr("Démarrer le guidage", "Start guidance"),
+                { actions.guide(GuideMode.TURNS) }, Modifier.padding(top = 8.dp, end = 8.dp), icon = R.drawable.ic_arrow, enabled = !ui.launching,
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map: @Composable (Modifier) -> Unit) {
+fun MapScreen(
+    ui: MapUi, actions: MapActions, modifier: Modifier = Modifier,
+    /** La carte reçoit les marges à laisser libres, d'après la hauteur des cadres posés dessus. */
+    map: @Composable (Modifier, MapMargins) -> Unit,
+) {
     var choosingStyle by remember { mutableStateOf(false) }
     var panelHeight by remember { mutableIntStateOf(0) }
     var topHeight by remember { mutableIntStateOf(0) }
@@ -424,7 +565,16 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
     BoxWithConstraints(modifier.fillMaxSize()) {
         val height = maxHeight
         val compact = height < 640.dp
-        map(Modifier.fillMaxSize())
+        val panelShown = ui.selection != null && !ui.searchOpen && ui.tapFor == null
+        // Le tracé est cadré dans l'espace laissé libre ; s'il en reste trop peu, les marges se resserrent.
+        val measured = with(density) {
+            val top = topHeight.toDp().value.toInt() + 16
+            val bottom = if (panelShown) panelHeight.toDp().value.toInt() + 24 else 110
+            val room = (height.value.toInt() - 110).coerceAtLeast(0)
+            if (top + bottom <= room) MapMargins(48, top, bottom)
+            else MapMargins(32, top * room / (top + bottom), bottom * room / (top + bottom))
+        }
+        map(Modifier.fillMaxSize(), measured)
         val endpoints = ui.selection?.place != null && !ui.searchOpen && ui.tapFor == null
         val panel = ui.selection != null && !ui.searchOpen && ui.tapFor == null
         Column(Modifier.align(Alignment.TopCenter).padding(12.dp).onHeight { topHeight = it }) {
@@ -527,7 +677,7 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), shape = RoundedCornerShape(6.dp),
         ) { Text(ui.style.attribution, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) }
         if (panel) RoutePanel(
-            ui, ui.selection!!, actions, compact,
+            ui, ui.selection!!, actions, compact, height * if (compact) 0.58f else 0.62f,
             Modifier.align(Alignment.BottomCenter).then(Modifier.onHeight { panelHeight = it }),
         )
     }

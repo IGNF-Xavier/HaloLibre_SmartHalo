@@ -12,9 +12,9 @@ Les bibliothèques entraînent leurs propres dépendances, sous leurs licences r
 
 | Données et services | Mention affichée dans l'application |
 |---|---|
-| Géoplateforme (IGN) : cartes, photos, adresses | © IGN Géoplateforme |
+| Géoplateforme (IGN) : cartes, photos, adresses, altitudes | © IGN Géoplateforme ; source des altitudes sous le profil |
 | OpenStreetMap : données de carte, recherche mondiale, itinéraires | © contributeurs OpenStreetMap |
 | OpenFreeMap, OpenMapTiles | © OpenMapTiles, OpenFreeMap |
-| FOSSGIS : serveur d'itinéraire | Mention et lien « Corriger la carte » |
+| FOSSGIS : serveurs d'itinéraire (Valhalla et OSRM) | Mention et lien « Corriger la carte » |
 
 Les conditions d'utilisation de chaque service s'appliquent.

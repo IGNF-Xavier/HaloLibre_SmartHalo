@@ -66,3 +66,25 @@ object Gestures {
         }.toMap()
     }
 }
+
+/**
+ * Reconnaît un rythme d'appuis sur l'écran, comme le fait le SmartHalo sur son capteur : un appui
+ * maintenu au moins [LONG_MS] est long, et [GAP_MS] de silence terminent la séquence.
+ */
+class TapCollector {
+    private val taps = mutableListOf<Boolean>()
+
+    val current: List<Boolean> get() = taps.toList()
+
+    fun add(heldMs: Long) {
+        if (taps.size < Gestures.MAX_TAPS) taps.add(heldMs >= LONG_MS)
+    }
+
+    /** La séquence terminée, qui repart de zéro. */
+    fun take(): List<Boolean> = current.also { taps.clear() }
+
+    companion object {
+        const val LONG_MS = 400L
+        const val GAP_MS = 900L
+    }
+}

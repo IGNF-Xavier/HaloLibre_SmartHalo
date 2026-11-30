@@ -20,6 +20,7 @@ import org.halolibre.core.Commands
 import org.halolibre.core.Gestures
 import org.halolibre.app.ble.HaloConnection
 import org.halolibre.app.data.RideStore
+import org.halolibre.app.data.RoutePlanner
 import org.halolibre.app.data.RouteStore
 import org.halolibre.app.data.SecretStore
 import org.halolibre.app.data.SettingsStore
@@ -35,7 +36,8 @@ class Graph(context: Context) {
     val routes = RouteStore(context)
     val health = HealthExport(context)
     val halo = HaloConnection(context, settings, secrets, scope)
-    val ride = RideController(context, halo, settings, rides, scope)
+    val planner = RoutePlanner(settings)
+    val ride = RideController(context, halo, settings, rides, planner, scope)
 
     /** Sortie qui vient de se terminer, pour que l'écran l'affiche. */
     val finished = MutableSharedFlow<Long>(extraBufferCapacity = 4)

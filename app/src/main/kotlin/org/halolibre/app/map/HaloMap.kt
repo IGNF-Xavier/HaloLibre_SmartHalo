@@ -47,6 +47,8 @@ data class MapContent(
     val margins: MapMargins = MapMargins(48, 110, 320),
     /** Carte insérée dans un écran : rendu par texture (coins arrondis) et recadrage quand sa taille change. */
     val inset: Boolean = false,
+    /** Les autres variantes proposées, dessinées en retrait. */
+    val others: List<List<Point>> = emptyList(),
 )
 
 /** Marges en dp autour du tracé cadré. */
@@ -56,6 +58,7 @@ private const val ROUTE = "trajet"
 private const val DESTINATION = "arrivee"
 private const val POSITION = "position"
 private const val ORIGIN = "depart"
+private const val OTHERS = "variantes"
 
 private fun Point.geo() = GeoPoint.fromLngLat(lon, lat)
 private fun Point.latLng() = LatLng(lat, lon)
@@ -68,6 +71,7 @@ private fun lineOf(points: List<Point>) = FeatureCollection.fromFeatures(
 )
 
 private fun addOverlays(style: Style) {
+    style.addSource(GeoJsonSource(OTHERS))
     style.addSource(GeoJsonSource(ROUTE))
     style.addSource(GeoJsonSource(DESTINATION))
     style.addSource(GeoJsonSource(POSITION))
@@ -77,6 +81,12 @@ private fun addOverlays(style: Style) {
         PropertyFactory.lineColor(color), PropertyFactory.lineWidth(width),
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
+    fun other(id: String, color: String, width: Float) = LineLayer(id, OTHERS).withProperties(
+        PropertyFactory.lineColor(color), PropertyFactory.lineWidth(width),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    style.addLayer(other("variantes-liseret", "#FFFFFF", 7f))
+    style.addLayer(other("variantes-ligne", "#6B7385", 4f))
     style.addLayer(line("trajet-liseret", "#FFFFFF", 10f))
     style.addLayer(line("trajet-ligne", "#1646C4", 6f))
     fun dot(id: String, source: String, color: String, radius: Float) = CircleLayer(id, source).withProperties(
@@ -151,9 +161,14 @@ fun HaloMap(
         m.setStyle(builder) { addOverlays(it); loaded = it }
     }
 
-    LaunchedEffect(loaded, content.route, content.destination, content.position, content.origin) {
+    LaunchedEffect(loaded, content.route, content.others, content.destination, content.position, content.origin) {
         val style = loaded?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         style.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(lineOf(content.route))
+        style.getSourceAs<GeoJsonSource>(OTHERS)?.setGeoJson(
+            FeatureCollection.fromFeatures(
+                content.others.filter { it.size >= 2 }.map { points -> Feature.fromGeometry(LineString.fromLngLats(points.map { it.geo() })) },
+            ),
+        )
         style.getSourceAs<GeoJsonSource>(DESTINATION)?.setGeoJson(collection(content.destination))
         style.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(collection(content.position))
         style.getSourceAs<GeoJsonSource>(ORIGIN)?.setGeoJson(collection(content.origin))
@@ -161,7 +176,7 @@ fun HaloMap(
 
     // Cadrage : tout le tracé, à défaut la destination. La carte doit d'abord avoir une taille.
     val fitSize = if (content.inset) size else if (size == IntSize.Zero) IntSize.Zero else IntSize(1, 1)
-    LaunchedEffect(map, content.route, content.destination, fitSize) {
+    LaunchedEffect(map, content.route, content.destination, content.margins, fitSize) {
         val m = map ?: return@LaunchedEffect
         if (fitSize == IntSize.Zero) return@LaunchedEffect
         fun go(update: CameraUpdate) = if (content.inset) m.moveCamera(update) else m.animateCamera(update)

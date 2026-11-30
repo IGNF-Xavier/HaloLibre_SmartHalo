@@ -18,7 +18,11 @@ Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anne
 >
 > Vous pouvez aussi faire un **appui long sur la carte** pour choisir une destination, ou **importer un fichier GPX**.
 >
-> Exemple vérifié le 30 novembre 2026, par des requêtes directes aux services : pour « Gare centrale de Bruxelles », la Géoplateforme proposait des adresses françaises (« Allée de Bruxelles ») ; la recherche OpenStreetMap trouvait la gare, et le service d'itinéraire vélo répondait à Bruxelles. Le parcours complet dans l'application n'a pas été essayé hors de France.
+> Exemple vérifié le 30 novembre 2026, par des requêtes directes aux services : pour « Gare centrale de Bruxelles », la Géoplateforme proposait des adresses françaises (« Allée de Bruxelles ») ; la recherche OpenStreetMap trouvait la gare, et le service d'itinéraire vélo (aujourd'hui celui de secours) répondait à Bruxelles. Le parcours complet dans l'application n'a pas été essayé hors de France.
+
+> [!IMPORTANT]
+> ## Itinéraire vélo : nous l'attendons de la Géoplateforme
+> **Nous sommes fortement en attente d'un calcul d'itinéraire à vélo par la Géoplateforme (IGN).** HaloLibre s'appuie sur elle pour la recherche d'adresses, deux fonds de carte et le profil altimétrique. Pour calculer les itinéraires vélo, l'application passe par des serveurs publics OpenStreetMap (FOSSGIS). En novembre 2026, [la page de l'application Cartes IGN](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) indique que le calcul d'itinéraire à vélo est à l'étude.
 
 > [!NOTE]
 > **Version expérimentale.** Le protocole Bluetooth a été validé sur un appareil réel avec un prototype. Les tests automatiques de l'application utilisent un appareil et un GPS **simulés**, et ne couvrent ni la carte ni le Bluetooth réel. Toutes les fonctions n'ont pas encore été vérifiées sur un téléphone : voir la [liste des essais](#essais-à-faire-sur-un-vrai-téléphone). Essayez à l'arrêt avant de compter dessus en roulant.
@@ -28,6 +32,53 @@ Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anne
 | ![Écran Rouler](docs/images/01-rouler.png) | ![Recherche d'une destination](docs/images/04-recherche.png) | ![Itinéraire](docs/images/05-itineraire.png) | ![Détail d'une sortie](docs/images/07-sortie-nuit.png) | ![Réglages du SmartHalo](docs/images/11-appareil.png) |
 
 *Images produites par les tests, avec des données d'exemple. La carte y est absente ou remplacée par un fond uni.*
+
+## Nouveau dans la 0.4 : mode guidon, choix d'itinéraires, profil altimétrique
+
+| Plusieurs itinéraires | Mode guidon | L'heure sur l'anneau |
+|---|---|---|
+| ![Choix d'itinéraire et profil](docs/images/25-variantes.png) | ![Mode guidon à l'approche d'un virage](docs/images/29-guidon-virage.png) | ![Heure sur l'anneau](docs/images/30-guidon-heure.png) |
+
+### Mode guidon : le téléphone à la place de l'anneau
+
+Écran noir, grand anneau lumineux, vitesse, consigne et distance au prochain virage, en portrait ou en paysage. **Il fonctionne avec ou sans SmartHalo.**
+
+- **Ouvrir** : pendant une sortie, onglet **Rouler**, bouton **Mode guidon**.
+- **Essayer sans bouger** : hors sortie, **Démo du guidon**. Un trajet est simulé en accéléré (×3), le long de l'itinéraire affiché sur la carte ou, à défaut, d'un parcours d'exemple. Rien n'est enregistré ni envoyé au SmartHalo.
+- **L'anneau** reprend les couleurs que l'application envoie au SmartHalo : flèches de guidage, vitesse ou objectif, heure, batterie, et alertes dans la version avec alertes. Ses animations sont une **imitation** : elles n'ont pas été comparées côte à côte avec l'appareil.
+- **Tapotements** : tapez l'écran avec les mêmes rythmes que sur l'appareil. Les actions qui demandent un SmartHalo (le feu, par exemple) restent sans effet s'il n'est pas là.
+- L'écran reste allumé tant que le mode est ouvert : prévoyez un **support solide** et surveillez la **batterie** du téléphone.
+
+### Voix et vibrations, pour le téléphone dans la poche
+
+Pendant un guidage, le téléphone peut annoncer chaque virage à l'approche puis au moment de tourner, la sortie du trajet, le nouvel itinéraire et l'arrivée.
+
+- **Voix** : synthèse vocale d'Android, la musique baisse le temps de l'annonce.
+- **Vibrations** : une courte à l'approche ; au moment de tourner, **deux impulsions pour la droite, trois pour la gauche**.
+- Les deux se règlent dans l'onglet SmartHalo (« Annonces de guidage ») ou en haut du mode guidon.
+
+**Pas encore essayé sur un vrai téléphone**, écran éteint compris. Dans une poche, les vibrations peuvent passer inaperçues en roulant : essayez la voix sur le haut-parleur du téléphone ou sur une enceinte fixée au vélo. **En France, [rien à l'oreille à vélo](https://interieur.gouv.fr/content/download/94729/739637/file/flyer-oreillettes.pdf)** : écouteurs et oreillettes qui émettent du son sont interdits. Ailleurs, vérifiez la règle locale.
+
+### Plusieurs itinéraires
+
+| Proposition | Ce qui est demandé au calcul |
+|---|---|
+| **Équilibré** | Un compromis entre distance, circulation et relief |
+| **Rapide** | Accepte plus volontiers les routes circulées et les côtes |
+| **Calme** | Privilégie pistes, chemins et petites rues |
+| **Moins de côtes** | Évite les côtes, quitte à allonger |
+
+- Ce sont des **préférences** données au moteur [Valhalla](https://valhalla.github.io/valhalla/) : il les pèse, sans garantie. **« Calme » n'est pas une garantie de sécurité.**
+- Il n'y a **pas d'option « touristique »** : le moteur ne propose pas ce réglage, et nous n'avons pas voulu en simuler un.
+- Quand deux préférences donnent le même tracé, il n'apparaît qu'une fois. Les autres tracés sont en gris sur la carte.
+- Si le service des variantes ne répond pas, l'application propose **un seul itinéraire**, comme dans la version 0.3.
+- Le format des échanges a été vérifié avec la documentation officielle de Valhalla et testé avec des réponses simulées, **jamais avec le serveur réel**.
+
+### Profil altimétrique
+
+Montée et descente cumulées, plus forte pente et courbe à explorer du doigt (orange à partir de 3 %, rouge au-delà de 6 %). Il accompagne chaque itinéraire, les trajets enregistrés et les fichiers GPX.
+
+Les altitudes viennent, dans l'ordre : du fichier ou du trajet s'il en contient assez (rien n'est alors envoyé), sinon du **calcul altimétrique de la Géoplateforme (IGN, RGE ALTI)**, sinon du service d'itinéraire. La source est écrite sous la courbe. Le dénivelé reste une **estimation**.
 
 ## Langues
 
@@ -39,15 +90,15 @@ Chaque version est proposée en deux fichiers. **La seule différence : les aler
 
 | Fichier | Installation | Alertes |
 |---|---|---|
-| `HaloLibre-0.3.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
-| `HaloLibre-0.3.0.apk` | **Avancée**, avec un ordinateur | Oui |
+| `HaloLibre-0.4.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
+| `HaloLibre-0.4.0.apk` | **Avancée**, avec un ordinateur | Oui |
 
 La version avec alertes demande l'accès aux notifications. Google Play Protect peut, sur certains marchés, [bloquer l'installation d'une application hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare cet accès, lorsqu'elle est ouverte depuis un navigateur, une messagerie ou un gestionnaire de fichiers. Gardez Play Protect activé.
 
 ### Installation simple : sans alertes
 
 1. Sur le téléphone, ouvrez la [page de la dernière version](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Téléchargez `HaloLibre-0.3.0-sans-alertes.apk`.
+2. Téléchargez `HaloLibre-0.4.0-sans-alertes.apk`.
 3. Ouvrez le fichier téléchargé.
 4. Si Android le demande, autorisez l'installation depuis cette source, puis installez.
 
@@ -55,14 +106,14 @@ La version avec alertes demande l'accès aux notifications. Google Play Protect 
 
 Cette méthode passe par [ADB](https://developer.android.com/tools/adb), l'outil de Google pour les développeurs. **Son succès n'est pas garanti sur tous les téléphones.**
 
-1. Sur l'ordinateur, téléchargez `HaloLibre-0.3.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
+1. Sur l'ordinateur, téléchargez `HaloLibre-0.4.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
 2. Copiez l'APK dans le dossier `platform-tools`.
 3. Sur le téléphone, dans « À propos du téléphone », touchez 7 fois « Numéro de build » (ou « Numéro de version » ; l'emplacement varie selon la marque).
 4. Dans « Options pour les développeurs », activez « Débogage USB ».
 5. Reliez le téléphone à l'ordinateur par un câble USB de données.
 6. Ouvrez un terminal dans le dossier `platform-tools` et lancez :
-   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.3.0.apk`
-   - macOS et Linux : `./adb install -r HaloLibre-0.3.0.apk`
+   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.4.0.apk`
+   - macOS et Linux : `./adb install -r HaloLibre-0.4.0.apk`
 7. Sur le téléphone, acceptez la demande de débogage. Si la commande avait déjà échoué, relancez-la. Elle doit afficher `Success`.
 8. **Désactivez le débogage USB.**
 9. Dans l'application, onglet **SmartHalo**, activez « Alertes d'appels et de messages » et accordez l'accès aux notifications.
@@ -107,7 +158,9 @@ Pour contrôler un téléchargement, comparez son empreinte SHA-256 à celle du 
 ## Ce que fait l'application
 
 - **Rouler** : vitesse, distance, durée, moyenne, objectif ; enregistrement écran éteint ; l'anneau affiche la vitesse ou l'objectif.
-- **Carte** : trajet entre deux points au choix, trajets enregistrés, suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
+- **Mode guidon** : grand anneau sur le téléphone, avec ou sans SmartHalo, et démonstration.
+- **Annonces** : voix et vibrations à l'approche des virages.
+- **Carte** : plusieurs itinéraires au choix, profil altimétrique, trajet entre deux points au choix, trajets enregistrés, suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
 - **Fonds de carte** : Plan IGN, photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
 - **Sorties** : historique, tracé sur la carte (départ en vert, arrivée en rouge, carte à agrandir), statistiques, envoi vers Santé Connect, export GPX et TCX. Tant que le fond de carte n'est pas chargé, le tracé s'affiche seul.
 - **SmartHalo** : éclairage (manuel ou à la nuit), luminosité de l'anneau, alarme et code tactile, mot de passe, nom, sons, boussole, mode transport, extinction, dernier stationnement.
@@ -154,7 +207,7 @@ Ces comportements viennent de la lecture du micrologiciel publié ; la version i
 
 La liste des anciennes fonctions vient de la fiche Play Store, des notes de version et d'avis d'utilisateurs. Nous ne savons pas **lesquelles dépendaient des serveurs de SmartHalo**. La colonne « Internet » indique ce qu'exige la version actuelle.
 
-| Ancienne fonction | HaloLibre 0.3 | Internet |
+| Ancienne fonction | HaloLibre 0.4 | Internet |
 |---|---|---|
 | Guidage virage par virage sur OpenStreetMap | Oui | Pour calculer et recalculer l'itinéraire |
 | GPX | Import et export | Non |
@@ -198,10 +251,13 @@ Les sorties et les trajets enregistrés restent sur le téléphone ; l'envoi des
 |---|---|---|
 | Suggestions en France | [Géoplateforme (IGN)](https://geoservices.ign.fr/) | Texte saisi, position arrondie à environ 1 km |
 | Recherche hors de France | [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), sur appui d'un bouton | Texte saisi, zone arrondie |
-| Itinéraire vélo | [routing.openstreetmap.de (FOSSGIS)](https://routing.openstreetmap.de/about.html) | Départ et arrivée |
+| Itinéraires vélo au choix | [valhalla1.openstreetmap.de (FOSSGIS)](https://valhalla1.openstreetmap.de/) | Départ, arrivée, préférences, et le nom « HaloLibre » |
+| Itinéraire de secours | [routing.openstreetmap.de (FOSSGIS)](https://routing.openstreetmap.de/about.html) | Départ et arrivée |
+| Profil altimétrique (France) | [Géoplateforme (IGN), calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) | Des points pris le long du tracé |
+| Annonces vocales | Moteur de synthèse vocale choisi dans Android | Les phrases à lire |
 | Fonds de carte | Géoplateforme (IGN) ou [OpenFreeMap](https://openfreemap.org/) | Zones affichées |
 
-Les serveurs OpenStreetMap sont publics et destinés à un usage modéré (au plus une requête par seconde, appliqué par l'application). **Avant une diffusion large de l'application**, prévoyez vos propres serveurs ou l'accord des opérateurs, et relisez leurs conditions. Si une carte est fausse : [corrigez OpenStreetMap](https://www.openstreetmap.org/fixthemap).
+Les serveurs OpenStreetMap sont publics et destinés à un usage modéré (au plus une requête par seconde, appliqué par l'application). **Avant une diffusion large de l'application**, prévoyez vos propres serveurs ou l'accord des opérateurs, et relisez les [conditions des serveurs FOSSGIS](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen) (serveur unique, sans garantie de disponibilité). Si une carte est fausse : [corrigez OpenStreetMap](https://www.openstreetmap.org/fixthemap).
 
 Hors connexion, le guidage sur un itinéraire déjà calculé ou importé continue ; le fond de carte peut manquer et le recalcul est impossible.
 
@@ -226,6 +282,10 @@ Hors connexion, le guidage sur un itinéraire déjà calculé ou importé contin
 - [ ] Envoi vers Santé Connect, puis contrôle dans chaque application utilisée (séance, distance, vitesse, tracé)
 - [ ] Envoi du GPX à Strava
 - [ ] Alertes d'appel et de message
+- [ ] Plusieurs itinéraires avec le serveur réel : au moins deux propositions, tracés cohérents, indications de virage justes
+- [ ] Profil altimétrique en France (source IGN) : comparaison avec un relief connu
+- [ ] Mode guidon : lisibilité en plein soleil, portrait et paysage, tapotements à l'écran
+- [ ] Voix et vibrations, écran allumé puis éteint, téléphone sur le guidon puis dans la poche
 - [ ] Affichage en français et en anglais
 
 Si le système coupe l'enregistrement écran éteint, réglez la batterie de HaloLibre sur « Non restreinte » dans les réglages Android.

@@ -26,6 +26,7 @@ import org.halolibre.app.map.MapContent
 import org.junit.Assert.assertEquals
 import org.halolibre.app.ride.Guide
 import org.halolibre.app.ride.RideState
+import org.halolibre.app.ride.RingOverlay
 import org.halolibre.app.ui.*
 import org.halolibre.core.*
 import org.junit.After
@@ -68,7 +69,8 @@ open class Captures {
         rule.onRoot().captureRoboImage("$folder/$name.png")
     }
 
-    private val fakeMap: @Composable (Modifier) -> Unit = { Box(it.background(Color(0xFFDDE5D8))) }
+    private val ground: @Composable (Modifier) -> Unit = { Box(it.background(Color(0xFFDDE5D8))) }
+    private val fakeMap: @Composable (Modifier, org.halolibre.app.map.MapMargins) -> Unit = { m, _ -> ground(m) }
 
     @Test fun rouler() = shot("01-rouler", Tab.RIDE) {
         RideScreen(RideUi(ready, battery = 76, goalKm = 12), RideActions(), it)
@@ -176,12 +178,103 @@ open class Captures {
         assertEquals(LaunchOption.FROM_HERE, chosen)
     }
 
+    // ---- Variantes, profil et mode guidon (données d'exemple) ----
+
+    private fun relief(r: Route, bumps: Double): Profile {
+        val d = (0..200).map { r.length * it / 200 }
+        return Profile(d, d.map { x -> val t = x / r.length; 52 + bumps * (sin(t * 3.14) + 0.45 * sin(t * 15.0)) + 18 * t }, HeightSource.IGN)
+    }
+
+    private fun proposals(): Selection {
+        val other = Route(trace.mapIndexed { i, p -> Point(p.lat + sin(i / 26.0) * 0.002, p.lon) })
+        val options = listOf(
+            RouteOption(listOf(RouteKind.BALANCED), route, 1010, relief(route, 24.0), false),
+            RouteOption(listOf(RouteKind.FAST), Route(listOf(trace.first(), trace[40], trace.last())), 870, relief(route, 31.0), false),
+            RouteOption(listOf(RouteKind.QUIET), other, 1150, relief(other, 19.0), false),
+            RouteOption(listOf(RouteKind.FLAT), other, 1220, relief(other, 8.0), false),
+        )
+        return Selection(place.title, place.detail, place, options = options).showing(0)
+    }
+
+    @Test fun variantes() {
+        var chosen = -1
+        shot("25-variantes", Tab.MAP) {
+            MapScreen(MapUi(selection = proposals()), MapActions(choose = { i -> chosen = i }), it, fakeMap)
+        }
+        rule.onNodeWithText(tr("Rapide", "Fast")).performClick()
+        assertEquals(1, chosen)
+    }
+
+    @Test fun variantesNuitEnCours() = shot("26-variantes-en-cours", Tab.MAP, dark = true) {
+        val all = proposals()
+        val first = all.copy(options = all.options.take(1).map { o -> o.copy(profile = null, profileLoading = true) }, comparing = true).showing(0)
+        MapScreen(MapUi(selection = first, origin = departure), MapActions(), it, fakeMap)
+    }
+
+    @Test fun variantesPetitEcran() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+w360dp-h640dp")
+        shot("27-variantes-petit", Tab.MAP) { MapScreen(MapUi(selection = proposals(), origin = departure), MapActions(), it, fakeMap) }
+    }
+
+    @Test fun traceImportee() = shot("28-gpx-profil", Tab.MAP) {
+        MapScreen(
+            MapUi(selection = Selection("Boucle du dimanche", "Fichier GPX", route = route, profile = relief(route, 40.0))),
+            MapActions(), it, fakeMap,
+        )
+    }
+
+    private val turning: RideState
+        get() {
+            val demo = Demo.route()
+            val navigator = Navigator(demo)
+            val nav = navigator.update(demo.pointAt(190.0), 5.0)
+            return RideState(
+                startedAt = moment, stats = RideStats(1240.0, 260_000, 262_000, 4.9, 6.4), position = demo.pointAt(190.0),
+                accuracy = 5.0, guide = Guide(demo), nav = nav,
+            )
+        }
+
+    private fun handlebar(name: String, state: RideState, demo: Boolean = false) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            HandlebarScreen(
+                HandlebarUi(RideUi(ready, ride = state, elapsedMs = 262_000), demo, "18:42", 76),
+                HandlebarActions(),
+            )
+        }
+        frames()
+        val folder = if (Lang.english) "build/captures/en" else "build/captures"
+        rule.onRoot().captureRoboImage("$folder/$name.png")
+    }
+
+    @Test fun guidonVirage() = handlebar("29-guidon-virage", turning, demo = true)
+
+    @Test fun guidonHeure() = handlebar("30-guidon-heure", turning.copy(overlay = RingOverlay.Clock(18, 42)))
+
+    @Test fun guidonAppel() = handlebar("31-guidon-appel", turning.copy(overlay = RingOverlay.Alert(true)))
+
+    @Test fun guidonSansDestination() = handlebar(
+        "32-guidon-vitesse", RideState(startedAt = moment, stats = stats, accuracy = 5.0),
+    )
+
+    @Test fun guidonPaysage() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+w851dp-h393dp-land")
+        handlebar("33-guidon-paysage", turning)
+    }
+
+    @Test fun guidonPetitEcran() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+w360dp-h640dp")
+        handlebar("34-guidon-petit", turning, demo = true)
+    }
+
+    @Test fun annonces() = shot("35-annonces", Tab.DEVICE, scrollTo = tr("Vibrations", "Vibration")) { DeviceScreen(deviceUi(ready), DeviceActions(), it) }
+
     @Test fun sorties() = shot("06-sorties", Tab.HISTORY) {
-        HistoryScreen(HistoryUi(rides, now = moment + 3_600_000), HistoryActions(), it) { _, _, m -> fakeMap(m) }
+        HistoryScreen(HistoryUi(rides, now = moment + 3_600_000), HistoryActions(), it) { _, _, m -> ground(m) }
     }
 
     @Test fun sortieDetail() = shot("07-sortie-nuit", Tab.HISTORY, dark = true) {
-        HistoryScreen(HistoryUi(rides, open = moment, weightKg = 70, now = moment), HistoryActions(), it) { _, _, m -> fakeMap(m) }
+        HistoryScreen(HistoryUi(rides, open = moment, weightKg = 70, now = moment), HistoryActions(), it) { _, _, m -> ground(m) }
     }
 
     @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
@@ -192,7 +285,7 @@ open class Captures {
             HistoryScreen(HistoryUi(rides, open = moment, now = moment, track = trace), HistoryActions(), it) { content, onLoaded, m ->
                 shown = content
                 LaunchedEffect(Unit) { onLoaded(true) }
-                fakeMap(m)
+                ground(m)
             }
         }
         assertEquals(trace, shown!!.route)

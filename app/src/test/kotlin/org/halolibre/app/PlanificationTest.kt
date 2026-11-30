@@ -45,8 +45,10 @@ class PlanificationTest {
     }
 
     private fun newModel() = AppModel(app).also { m ->
-        m.fetch = ::answer
-        m.graph.ride.fetch = ::answer
+        m.graph.planner.fetch = ::answer
+        // Variantes et altitudes muettes : c'est l'itinéraire unique de secours qui répond.
+        m.graph.planner.send = { _, _, _ -> throw IOException("service muet") }
+        m.graph.ride.cues = SilentCues()
     }
 
     @Before fun prepare() { model = newModel() }

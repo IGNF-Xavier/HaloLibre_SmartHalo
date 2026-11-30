@@ -13,6 +13,10 @@ data class SavedRoute(
     val route: Route,
     val origin: Place? = null,
     val destination: Place? = null,
+    /** Variante choisie : un recalcul gardera les mêmes préférences. */
+    val kind: RouteKind? = null,
+    /** Gardé avec le trajet : il se consulte sans réseau. */
+    val profile: Profile? = null,
 ) {
     fun toJson(): String {
         fun place(p: Place?) = p?.let {
@@ -23,6 +27,8 @@ data class SavedRoute(
             .putOpt("depart", place(origin)).putOpt("arrivee", place(destination))
             .put("points", JSONArray(route.points.map { p -> JSONArray().put(p.lat).put(p.lon).also { a -> p.ele?.let { a.put(it) } } }))
             .put("virages", JSONArray(route.maneuvers.map { JSONArray().put(it.at).put(it.angle).put(it.label) }))
+            .putOpt("variante", kind?.name)
+            .putOpt("profil", profile?.toJson())
             .toString()
     }
 
@@ -53,6 +59,7 @@ data class SavedRoute(
             return SavedRoute(
                 id, root.getString("titre"), Route(points, turns, root.optString("nom")),
                 place("depart"), place("arrivee"),
+                RouteKind.fromName(root.optString("variante")), root.optJSONObject("profil")?.let(Profile::fromJson),
             )
         }
     }

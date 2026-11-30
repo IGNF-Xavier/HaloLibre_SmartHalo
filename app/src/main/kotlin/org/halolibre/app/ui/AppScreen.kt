@@ -14,7 +14,6 @@ import org.halolibre.app.R
 import org.halolibre.app.Tab
 import org.halolibre.app.map.HaloMap
 import org.halolibre.app.map.MapContent
-import org.halolibre.app.map.MapMargins
 
 private fun tabs() = listOf(
     Triple(Tab.RIDE, tr("Rouler", "Ride"), R.drawable.ic_ring),
@@ -51,6 +50,20 @@ fun AppScreen(model: AppModel, platform: Platform) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { model.messages.collect { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
 
+    val rideUi = RideUi(
+        link = link, battery = device?.battery, ride = ride,
+        elapsedMs = ride.startedAt?.let { maxOf(0, model.now - it) } ?: 0,
+        goalKm = prefs.goalKm, speedScaleKmh = prefs.speedScaleKmh, display = prefs.rideDisplay,
+        lightOn = device?.frontEnabled == true,
+    )
+    if (model.handlebar) {
+        // La sortie terminée (bouton de la notification, tapotement…) referme le mode guidon.
+        LaunchedEffect(ride.active, model.demo) { if (model.demo == null && !ride.active) model.closeHandlebar() }
+        BackHandler { model.closeHandlebar() }
+        HandlebarHost(model, rideUi)
+        return
+    }
+
     // Pendant une sortie, l'écran « Rouler » reste allumé.
     val view = LocalView.current
     val keepOn = ride.active && model.tab == Tab.RIDE
@@ -68,13 +81,9 @@ fun AppScreen(model: AppModel, platform: Platform) {
     AppFrame(model.tab, { model.tab = it; if (it == Tab.HISTORY) model.loadHistory() }, snackbar) { modifier ->
         when (model.tab) {
             Tab.RIDE -> RideScreen(
-                RideUi(
-                    link = link, battery = device?.battery, ride = ride,
-                    elapsedMs = ride.startedAt?.let { maxOf(0, model.now - it) } ?: 0,
-                    goalKm = prefs.goalKm, speedScaleKmh = prefs.speedScaleKmh, display = prefs.rideDisplay,
-                    lightOn = device?.frontEnabled == true,
-                ),
+                rideUi,
                 RideActions(
+                    handlebar = model::openHandlebar, demo = model::openDemo,
                     connection = { model.tab = Tab.DEVICE },
                     start = platform.start,
                     finish = graph.ride::finish,
@@ -96,13 +105,14 @@ fun AppScreen(model: AppModel, platform: Platform) {
                     chooseOnMap = model::chooseOnMap, cancelTap = model::cancelTap, swap = model::swap,
                     launch = model::launchWith, dismissChoice = model::dismissChoice,
                     save = model::saveRoute, openSaved = model::openRoute,
-                    renameSaved = model::renameRoute, deleteSaved = model::deleteRoute,
+                    renameSaved = model::renameRoute, deleteSaved = model::deleteRoute, choose = model::choose,
                     guide = platform.guide, export = platform.exportRoute, importGpx = platform.importGpx,
                     style = model::mapStyle, locate = platform.locate, fixMap = platform.fixMap,
                 ),
                 modifier,
-            ) { mapModifier ->
-                val route = model.map.selection?.route ?: ride.guide?.route
+            ) { mapModifier, margins ->
+                val selection = model.map.selection
+                val route = selection?.route ?: ride.guide?.route
                 HaloMap(
                     MapContent(
                         style = model.map.style, route = route?.points ?: emptyList(),
@@ -110,8 +120,8 @@ fun AppScreen(model: AppModel, platform: Platform) {
                         position = ride.position ?: model.position, recenter = model.recenter,
                         origin = model.map.origin?.point
                             ?: model.map.selection?.takeIf { it.place == null }?.route?.points?.first(),
-                        // Les points de départ et d'arrivée occupent le haut de la carte.
-                        margins = if (model.map.selection?.place != null) MapMargins(48, 190, 290) else MapMargins(48, 110, 320),
+                        margins = margins,
+                        others = selection?.options?.filterIndexed { i, _ -> i != selection.chosen }?.map { it.route.points }.orEmpty(),
                     ),
                     model::pickPoint, mapModifier,
                 )
