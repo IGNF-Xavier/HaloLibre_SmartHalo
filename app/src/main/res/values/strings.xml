@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">HaloLibre</string>
+    <string name="app_name" translatable="false">HaloLibre</string>
     <string name="alertes_nom">SmartHalo alerts</string>
 </resources>
