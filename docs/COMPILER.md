@@ -1,0 +1,66 @@
+# Compiler, tester et signer
+
+## Prérequis
+
+- JDK 17 ou 21
+- SDK Android avec la plateforme 36 (Android Studio l'installe). Indiquez son emplacement dans `local.properties` (`sdk.dir=…`) ou dans la variable `ANDROID_HOME`.
+
+Android Studio peut ouvrir le dossier tel quel.
+
+## Commandes
+
+Sous Windows, remplacez `./gradlew` par `gradlew.bat`.
+
+```sh
+./gradlew :core:test                # protocole, navigation, GPX
+./gradlew :app:testDebugUnitTest    # sortie simulée, Santé Connect, démarrage, images des écrans
+./gradlew :app:lintDebug            # analyse statique
+./gradlew :app:assembleRelease      # APK dans app/build/outputs/apk/release/
+```
+
+La configuration Gradle charge aussi le module Android ; sans SDK, retirez temporairement `":app"` de `settings.gradle.kts` pour ne tester que `:core`.
+
+Les images des écrans sont écrites dans `app/build/captures/`. Elles servent à relire l'interface ; elles ne sont pas comparées automatiquement.
+
+## Signature
+
+Android n'accepte une mise à jour que si elle est signée avec **la même clé**. Le dossier `signature/` est ignoré par Git : sauvegardez-le en lieu sûr et ne le publiez jamais. Sans lui, la version « release » est signée avec la clé de débogage de la machine.
+
+`signature/signature.properties` :
+
+```properties
+storeFile=halolibre.jks
+storePassword=…
+keyAlias=halolibre
+keyPassword=…
+```
+
+Pour créer une nouvelle clé :
+
+```sh
+keytool -genkeypair -keystore signature/halolibre.jks -alias halolibre -keyalg RSA -keysize 4096 -validity 20000
+```
+
+Changer de clé oblige à désinstaller l'application, ce qui efface l'historique des sorties.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | Kotlin sans dépendance Android : protocole, guidage, GPX, enregistrement, services en ligne |
+| `app/…/ble`, `ride`, `health`, `notify`, `data` | Couche Android |
+| `app/…/ui` | Écrans Compose, sans état propre à la plateforme |
+| `app/…/map` | Carte MapLibre |
+
+La carte (bibliothèque native) et le Bluetooth réel ne sont pas couverts par les tests.
+
+## Publier sur GitHub
+
+Créez un dépôt vide sur GitHub, puis :
+
+```sh
+git remote add origin https://github.com/VOTRE-COMPTE/halolibre.git
+git push -u origin main
+```
+
+Pour diffuser l'application, joignez l'APK à une « Release » GitHub plutôt que de l'ajouter à l'historique Git.

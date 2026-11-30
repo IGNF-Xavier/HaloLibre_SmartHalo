@@ -1,0 +1,132 @@
+package org.halolibre.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.halolibre.app.ble.DeviceInfo
+import org.halolibre.app.ble.Found
+import org.halolibre.app.ble.LinkState
+import org.halolibre.app.data.Prefs
+import org.halolibre.app.data.RideSummary
+import org.halolibre.app.ride.Guide
+import org.halolibre.app.ride.RideState
+import org.halolibre.app.ui.*
+import org.halolibre.core.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.sin
+
+/** Images des écrans avec des données d'exemple, pour relire l'interface sans téléphone. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "fr-rFR-w393dp-h851dp-440dpi", application = android.app.Application::class)
+class Captures {
+    @get:Rule val rule = createComposeRule()
+
+    private val ready = LinkState.Ready(DeviceInfo("1000-0000", "1.0.0.0"))
+    private val trace = (0..80).map { Point(48.85 + it * 0.0003 + sin(it / 7.0) * 0.001, 2.34 + it * 0.0006 + sin(it / 13.0) * 0.003) }
+    private val route = Route(trace, name = "Gare de Lyon")
+    private val place = Place("Gare de Lyon", trace.last(), "75012 Paris, gare")
+    private val stats = RideStats(distance = 7420.0, movingMs = 1_560_000, elapsedMs = 1_790_000, speed = 6.1, maxSpeed = 9.4)
+    private val moment = 1_795_000_000_000L
+    private val rides = listOf(
+        RideSummary(moment, stats, 63.0, trace, true),
+        RideSummary(moment - 86_400_000L * 2, RideStats(15_240.0, 3_000_000, 3_500_000, 0.0, 10.8), 140.0, trace.reversed().map { Point(it.lat, it.lon * 1.0003) }, false),
+    )
+
+    private fun shot(name: String, tab: Tab, dark: Boolean = false, scrollTo: String? = null, content: @Composable (Modifier) -> Unit) {
+        rule.setContent { HaloTheme(dark) { AppFrame(tab, {}, SnackbarHostState(), content) } }
+        if (scrollTo != null) rule.onNodeWithText(scrollTo).performScrollTo()
+        rule.onRoot().captureRoboImage("build/captures/$name.png")
+    }
+
+    private val fakeMap: @Composable (Modifier) -> Unit = { Box(it.background(Color(0xFFDDE5D8))) }
+
+    @Test fun rouler() = shot("01-rouler", Tab.RIDE) {
+        RideScreen(RideUi(ready, battery = 76, goalKm = 12), RideActions(), it)
+    }
+
+    @Test fun roulerGuidage() = shot("02-guidage-nuit", Tab.RIDE, dark = true) {
+        val turn = Maneuver(500.0, 90, "Tournez à droite")
+        RideScreen(
+            RideUi(
+                ready, battery = 76, elapsedMs = 912_000, goalKm = 12,
+                ride = RideState(
+                    startedAt = 1, stats = stats, position = trace[10], accuracy = 6.0, guide = Guide(route),
+                    nav = NavUpdate(420.0, 3180.0, 4.0, false, false, turn, 80.0, null),
+                ),
+            ),
+            RideActions(), it,
+        )
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
+    @Test fun roulerPetitEcran() = shot("03-petit-ecran", Tab.RIDE) {
+        RideScreen(
+            RideUi(ready, battery = 18, elapsedMs = 912_000, ride = RideState(startedAt = 1, stats = stats, accuracy = 5.0, guide = Guide(route),
+                nav = NavUpdate(420.0, 3180.0, 80.0, true, false, null, 0.0, null))),
+            RideActions(), it,
+        )
+    }
+
+    @Test fun carteRecherche() = shot("04-recherche", Tab.MAP) {
+        MapScreen(
+            MapUi(query = "gare de lyon", searchOpen = true, results = listOf(place, Place("Rue de Lyon", trace[0], "75012 Paris"), Place("Gare de Lyon-Part-Dieu", trace[1], "69003 Lyon, gare"))),
+            MapActions(), it, fakeMap,
+        )
+    }
+
+    @Test fun carteItineraire() = shot("05-itineraire", Tab.MAP) {
+        MapScreen(MapUi(selection = Selection(place.title, place.detail, place, route)), MapActions(), it, fakeMap)
+    }
+
+    @Test fun sorties() = shot("06-sorties", Tab.HISTORY) {
+        HistoryScreen(HistoryUi(rides, now = moment + 3_600_000), HistoryActions(), it)
+    }
+
+    @Test fun sortieDetail() = shot("07-sortie-nuit", Tab.HISTORY, dark = true) {
+        HistoryScreen(HistoryUi(rides, open = moment, weightKg = 70, now = moment), HistoryActions(), it)
+    }
+
+    private fun deviceUi(link: LinkState) = DeviceUi(
+        link, Prefs(parked = trace[3], parkedAt = moment), DeviceState(76, false, 0, true, false, 18, false, false),
+        AlarmReport(false, 0, false, 0), alarmCode = listOf(false, true, false, false, true), hasSavedDevice = false,
+    )
+
+    @Test fun connexion() = shot("08-connexion", Tab.DEVICE) { DeviceScreen(deviceUi(LinkState.Off()), DeviceActions(), it) }
+
+    @Test fun recherche() = shot("09-appareils", Tab.DEVICE) {
+        DeviceScreen(deviceUi(LinkState.Searching(listOf(Found("A", "smarthalo", -50)))), DeviceActions(), it)
+    }
+
+    @Test fun motDePasse() = shot("10-mot-de-passe-nuit", Tab.DEVICE, dark = true) {
+        DeviceScreen(deviceUi(LinkState.NeedPassword(true)), DeviceActions(), it)
+    }
+
+    @Test fun reglages() = shot("11-appareil", Tab.DEVICE) { DeviceScreen(deviceUi(ready), DeviceActions(), it) }
+
+    @Test fun reglagesAlarme() = shot("12-alarme", Tab.DEVICE, scrollTo = "Retirer le mot de passe") {
+        DeviceScreen(deviceUi(ready), DeviceActions(), it)
+    }
+
+    @Test fun tapotements() = shot("14-tapotements", Tab.DEVICE, scrollTo = "Ajouter un rythme") {
+        val prefs = Prefs(gestures = Gestures.DEFAULT + ("SSS" to TapAction.RING_DISPLAY) + ("LSL" to TapAction.STOP_GUIDE))
+        DeviceScreen(deviceUi(ready).copy(prefs = prefs, lastTap = listOf(false, true)), DeviceActions(), it)
+    }
+
+    @Test fun reglagesBas() = shot("13-sante-nuit", Tab.DEVICE, dark = true, scrollTo = "Ce que l'application transmet") {
+        DeviceScreen(deviceUi(ready), DeviceActions(), it)
+    }
+}
