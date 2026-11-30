@@ -7,3 +7,4 @@ signature/
 *.apk
 .idea/
 *.iml
+.kotlin/
