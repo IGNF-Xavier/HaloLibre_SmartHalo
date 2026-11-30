@@ -1,32 +1,97 @@
 # HaloLibre
 
+**Français** · [English](README.en.md)
+
 Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anneau lumineux dont le fabricant a cessé son activité. Elle parle directement à l'appareil en Bluetooth : pas de compte, pas de serveur propre au projet.
 
-> **État : version 0.1.0.** Le protocole a été validé sur un appareil réel avec une page web de prototype. L'application, elle, n'a été testée qu'avec un appareil et un GPS **simulés** : elle n'a pas encore tourné sur un téléphone. Voir la [liste des essais à faire](#essais-à-faire-sur-un-vrai-téléphone).
+**[Télécharger la dernière version](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest)** · Android 8 ou plus récent · interface en français et en anglais
 
-| Rouler | Guidage de nuit | Itinéraire | Sortie | SmartHalo |
+> [!IMPORTANT]
+> ## La recherche d'adresses est conçue pour la France
+> Les **suggestions pendant la frappe** viennent du service de géocodage de la [Géoplateforme (IGN)](https://geoservices.ign.fr/). **Elles ne couvrent que la France.** Une recherche sur un lieu étranger peut afficher des adresses françaises au nom proche.
+>
+> **Hors de France, un contournement existe :**
+> 1. Saisissez le lieu avec la ville et le pays.
+> 2. Ignorez les suggestions et touchez **« Chercher hors de France (OpenStreetMap) »**, sous la liste. La touche « Rechercher » du clavier ne lance pas cette recherche.
+> 3. Choisissez le résultat.
+> 4. Pour le fond de carte, passez sur **OpenFreeMap**, qui couvre le monde entier.
+>
+> Vous pouvez aussi faire un **appui long sur la carte** pour choisir une destination, ou **importer un fichier GPX**.
+>
+> Exemple vérifié le 30 novembre 2026, par des requêtes directes aux services : pour « Gare centrale de Bruxelles », la Géoplateforme proposait des adresses françaises (« Allée de Bruxelles ») ; la recherche OpenStreetMap trouvait la gare, et le service d'itinéraire vélo répondait à Bruxelles. Le parcours complet dans l'application n'a pas été essayé hors de France.
+
+> [!NOTE]
+> **Version expérimentale.** Le protocole Bluetooth a été validé sur un appareil réel avec un prototype. Les tests automatiques de l'application utilisent un appareil et un GPS **simulés**, et ne couvrent ni la carte ni le Bluetooth réel. Toutes les fonctions n'ont pas encore été vérifiées sur un téléphone : voir la [liste des essais](#essais-à-faire-sur-un-vrai-téléphone). Essayez à l'arrêt avant de compter dessus en roulant.
+
+| Rouler | Recherche | Itinéraire | Sortie | SmartHalo |
 |---|---|---|---|---|
-| ![](docs/images/01-rouler.png) | ![](docs/images/02-guidage-nuit.png) | ![](docs/images/05-itineraire.png) | ![](docs/images/07-sortie-nuit.png) | ![](docs/images/11-appareil.png) |
+| ![Écran Rouler](docs/images/01-rouler.png) | ![Recherche d'une destination](docs/images/04-recherche.png) | ![Itinéraire](docs/images/05-itineraire.png) | ![Détail d'une sortie](docs/images/07-sortie-nuit.png) | ![Réglages du SmartHalo](docs/images/11-appareil.png) |
 
-*Images produites par les tests, avec des données d'exemple. La carte y est remplacée par un fond uni.*
+*Images produites par les tests, avec des données d'exemple. La carte y est absente ou remplacée par un fond uni.*
+
+## Langues
+
+L'application est **en français** sur un téléphone réglé en français, et **en anglais** dans les autres cas : écrans, messages, indications de guidage, dates et nombres. Sur Android 13 ou plus récent, la langue de HaloLibre peut aussi être choisie dans les réglages Android. Après un changement de langue, un itinéraire déjà calculé garde ses indications jusqu'au calcul suivant. Les noms de lieux et leur nature viennent des services de recherche et peuvent rester dans leur langue d'origine.
 
 ## Installer
 
-1. Copiez l'APK sur le téléphone (Android 8 ou plus récent) et ouvrez-le. Android demande d'autoriser l'installation depuis cette source.
-2. Fermez la page web de prototype, nRF Connect et toute autre application reliée au SmartHalo.
-3. Onglet **SmartHalo**, puis **Chercher mon SmartHalo**. Touchez l'appareil pour le réveiller.
-4. S'il est protégé, saisissez le mot de passe. La clé de 64 caractères créée par la page web est acceptée telle quelle.
+Chaque version est proposée en deux fichiers. **La seule différence : les alertes d'appels et de messages sur l'anneau.**
+
+| Fichier | Installation | Alertes |
+|---|---|---|
+| `HaloLibre-0.2.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
+| `HaloLibre-0.2.0.apk` | **Avancée**, avec un ordinateur | Oui |
+
+La version avec alertes demande l'accès aux notifications. Google Play Protect peut, sur certains marchés, [bloquer l'installation d'une application hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare cet accès, lorsqu'elle est ouverte depuis un navigateur, une messagerie ou un gestionnaire de fichiers. Gardez Play Protect activé.
+
+### Installation simple : sans alertes
+
+1. Sur le téléphone, ouvrez la [page de la dernière version](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
+2. Téléchargez `HaloLibre-0.2.0-sans-alertes.apk`.
+3. Ouvrez le fichier téléchargé.
+4. Si Android le demande, autorisez l'installation depuis cette source, puis installez.
+
+### Installation avancée : avec alertes
+
+Cette méthode passe par [ADB](https://developer.android.com/tools/adb), l'outil de Google pour les développeurs. **Son succès n'est pas garanti sur tous les téléphones.**
+
+1. Sur l'ordinateur, téléchargez `HaloLibre-0.2.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
+2. Copiez l'APK dans le dossier `platform-tools`.
+3. Sur le téléphone, dans « À propos du téléphone », touchez 7 fois « Numéro de build » (ou « Numéro de version » ; l'emplacement varie selon la marque).
+4. Dans « Options pour les développeurs », activez « Débogage USB ».
+5. Reliez le téléphone à l'ordinateur par un câble USB de données.
+6. Ouvrez un terminal dans le dossier `platform-tools` et lancez :
+   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.2.0.apk`
+   - macOS et Linux : `./adb install -r HaloLibre-0.2.0.apk`
+7. Sur le téléphone, acceptez la demande de débogage. Si la commande avait déjà échoué, relancez-la. Elle doit afficher `Success`.
+8. **Désactivez le débogage USB.**
+9. Dans l'application, onglet **SmartHalo**, activez « Alertes d'appels et de messages » et accordez l'accès aux notifications.
+10. Si Android grise cet accès : dans les réglages Android, ouvrez la fiche de HaloLibre, puis son menu, et choisissez [« Autoriser les paramètres restreints »](https://support.google.com/android/answer/12623953?hl=fr). Revenez ensuite à l'étape 9.
+
+L'accès aux notifications permet techniquement de toutes les voir. HaloLibre n'en lit que la **catégorie** (appel ou message) : ni le texte, ni l'expéditeur. Pendant une sortie, l'anneau clignote 3 fois en bleu pour un appel et 2 fois en violet pour un message.
+
+### Changer de version ou mettre à jour
+
+Les deux fichiers ont le même identifiant et la même clé de signature : installez l'un **par-dessus** l'autre, **sans désinstaller**. Désinstaller efface l'historique des sorties. La version sans alertes se remplace par la version complète avec la méthode avancée.
+
+Pour contrôler un téléchargement, comparez son empreinte SHA-256 à celle du fichier `SHA256SUMS.txt` de la version.
+
+### Première connexion
+
+1. Fermez toute autre application reliée au SmartHalo (nRF Connect, par exemple).
+2. Onglet **SmartHalo**, puis **Chercher mon SmartHalo**. Touchez l'appareil pour le réveiller.
+3. S'il est protégé, saisissez le mot de passe.
 
 ## Ce que fait l'application
 
 - **Rouler** : vitesse, distance, durée, moyenne, objectif ; enregistrement écran éteint ; l'anneau affiche la vitesse ou l'objectif.
-- **Carte** : suggestions d'adresses pendant la frappe en France (Géoplateforme), recherche mondiale sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
+- **Carte** : suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
 - **Fonds de carte** : Plan IGN, photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
-- **Sorties sur la carte** : tracé complet, départ en vert, arrivée en rouge, carte à agrandir. Sans fond disponible, le tracé reste affiché seul.
-- **Sorties** : historique, tracé, statistiques, envoi vers Santé Connect, export GPX et TCX.
+- **Sorties** : historique, tracé sur la carte (départ en vert, arrivée en rouge, carte à agrandir), statistiques, envoi vers Santé Connect, export GPX et TCX. Tant que le fond de carte n'est pas chargé, le tracé s'affiche seul.
 - **SmartHalo** : éclairage (manuel ou à la nuit), luminosité de l'anneau, alarme et code tactile, mot de passe, nom, sons, boussole, mode transport, extinction, dernier stationnement.
-- **Alertes** d'appels et de messages sur l'anneau pendant une sortie.
-- **Tapotements** : chaque rythme d'appuis déclenche l'action de votre choix.
+- **Alertes** d'appels et de messages sur l'anneau pendant une sortie (version avec alertes).
+- **Tapotements** : attribuez des actions aux rythmes d'appuis de votre choix.
+- **Langues** : français et anglais.
 
 ## Tapotements
 
@@ -40,7 +105,7 @@ Un appui est **long** s'il dure plus de 0,3 s. Une pause d'une demi-seconde term
 | Un long | Objectif, ou batterie sans objectif |
 | Deux courts | Feu (fait par le SmartHalo lui-même) |
 
-Vous pouvez changer ces actions et ajouter des rythmes. Actions : rien, heure, objectif, batterie, feu, mode du feu, affichage de l'anneau, arrêter le guidage, terminer la sortie. L'écran montre le dernier rythme reçu, pratique pour s'entraîner. Les actions sont exécutées par le téléphone : il faut qu'il soit connecté et que l'application tourne (c'est assuré pendant une sortie ; hors sortie, Android peut la mettre en veille).
+Vous pouvez changer ces actions et ajouter des rythmes. Actions : rien, heure, objectif, batterie, feu, mode du feu, affichage de l'anneau, arrêter le guidage, terminer la sortie. L'écran montre le dernier rythme reçu, pratique pour s'entraîner. Les actions sont exécutées par le téléphone : il faut qu'il soit connecté et que l'application tourne (c'est prévu pendant une sortie ; hors sortie, Android peut la mettre en veille).
 
 Réattribuer le double appui demande au SmartHalo de ne plus commander le feu. Ce réglage disparaît à la déconnexion et l'application le renvoie à chaque connexion.
 
@@ -61,18 +126,20 @@ Réattribuer le double appui demande au SmartHalo de ne plus commander le feu. C
 | 4 longs puis 3 courts | Animation fixe (le même rythme l'arrête) |
 | Court, court, court, long, court, court, court, long | Mélodie cachée |
 
+Ces comportements viennent de la lecture du micrologiciel publié ; la version installée sur votre appareil peut différer.
+
 ## Anciennes fonctions et écarts
 
 La liste des anciennes fonctions vient de la fiche Play Store, des notes de version et d'avis d'utilisateurs. Nous ne savons pas **lesquelles dépendaient des serveurs de SmartHalo**. La colonne « Internet » indique ce qu'exige la version actuelle.
 
-| Ancienne fonction | HaloLibre 0.1 | Internet |
+| Ancienne fonction | HaloLibre 0.2 | Internet |
 |---|---|---|
 | Guidage virage par virage sur OpenStreetMap | Oui | Pour calculer et recalculer l'itinéraire |
 | GPX | Import et export | Non |
 | Éclairage automatique | Oui, au coucher du soleil (calculé sur le téléphone) ; éteint en fin de sortie | Non |
 | Alarme antivol | Oui | Non |
 | Objectifs, suivi d'activité | Objectif de distance et historique local | Non |
-| Notifications d'appels, SMS, messages | Appels et messages, sans distinction de l'application d'origine | Non |
+| Notifications d'appels, SMS, messages | Version avec alertes : appels et messages, sans distinction de l'application d'origine | Non |
 | Alertes météo | **Non** | |
 | Strava | Par fichier, en quelques touches (pas d'envoi automatique) | Oui |
 | Compte et synchronisation en ligne | **Non** | |
@@ -90,7 +157,7 @@ HaloLibre écrit dans **Santé Connect** une séance de type vélo avec son trac
 | Samsung Health | [Se synchronise avec Santé Connect](https://developer.samsung.com/health/health-connect-faq.html), mais des utilisateurs signalent [depuis la mise à jour de juin 2026](https://r1.community.samsung.com/t5/samsung-health/samsung-health-not-reading-workouts-from-health-connect/td-p/38496029) qu'il ne reprend plus les séances d'autres applications. |
 | Google Health (successeur de Google Fit) | [Annonce se connecter aux applications via Santé Connect](https://blog.google/products-and-platforms/products/google-health/google-health-app/). Google Fit [doit fermer](https://www.techrepublic.com/article/news-google-health-fitbit-ai-coach-fitbit-air/). La reprise du tracé n'est pas vérifiée. |
 | Withings | [A annoncé son intégration à Santé Connect](https://android-developers.googleblog.com/2023/03/withings-reduces-data-sync-code-with--health-and-fitness-api-health-connect.html). La reprise des sorties vélo d'une autre application n'est pas vérifiée. |
-| Strava | [Son aide](https://support.strava.com/en-us/articles/15401554-health-connect-and-strava) décrit l'envoi d'activités vers Santé Connect et la réception du poids, pas l'import d'activités. Utilisez **Envoyer sur Strava** : le GPX est enregistré, puis la page d'envoi s'ouvre. |
+| Strava | [Son aide](https://support.strava.com/en-us/articles/15401554-health-connect-and-strava) décrit l'envoi d'activités vers Santé Connect et la réception du poids, sans mentionner l'import d'activités. Utilisez **Envoyer sur Strava** : le GPX est enregistré, puis la page d'envoi s'ouvre. |
 
 ## Mot de passe et sécurité
 
@@ -103,12 +170,12 @@ HaloLibre écrit dans **Santé Connect** une séance de type vélo avec son trac
 
 ## Données et services utilisés
 
-Les sorties restent sur le téléphone tant que vous ne les exportez pas. L'application n'a ni publicité ni mesure d'audience. La désinstaller efface l'historique : exportez ce que vous voulez garder.
+Les sorties sont enregistrées sur le téléphone ; leur envoi (Santé Connect, GPX, TCX) se fait à votre demande ou selon le réglage d'envoi automatique. Les services de carte reçoivent les zones affichées, y compris celles d'une sortie que vous consultez. L'application n'a ni publicité ni mesure d'audience. La désinstaller efface l'historique : exportez ce que vous voulez garder.
 
 | Usage | Service | Ce qui est envoyé |
 |---|---|---|
 | Suggestions en France | [Géoplateforme (IGN)](https://geoservices.ign.fr/) | Texte saisi, position arrondie à environ 1 km |
-| Recherche mondiale | [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), sur appui d'un bouton | Texte saisi, zone arrondie |
+| Recherche hors de France | [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), sur appui d'un bouton | Texte saisi, zone arrondie |
 | Itinéraire vélo | [routing.openstreetmap.de (FOSSGIS)](https://routing.openstreetmap.de/about.html) | Départ et arrivée |
 | Fonds de carte | Géoplateforme (IGN) ou [OpenFreeMap](https://openfreemap.org/) | Zones affichées |
 
@@ -122,7 +189,7 @@ Hors connexion, le guidage sur un itinéraire déjà calculé ou importé contin
 
 - [ ] Recherche, connexion, mot de passe, reconnexion après éloignement
 - [ ] Feu et luminosité
-- [ ] Tapotements : vérifier que « Dernier rythme reçu » s'affiche (**jamais essayé sur un appareil réel**, la page web de prototype ne les écoutait pas)
+- [ ] Tapotements : vérifier que « Dernier rythme reçu » s'affiche (le prototype ne les écoutait pas)
 - [ ] Double appui réattribué : le feu ne doit plus réagir ; puis retour aux réglages d'origine
 - [ ] Les trois fonds de carte, appui long, position, tracé de l'itinéraire
 - [ ] Tracé d'une sortie sur la carte : cadrage, agrandissement, changement de fond, mode avion
@@ -134,12 +201,13 @@ Hors connexion, le guidage sur un itinéraire déjà calculé ou importé contin
 - [ ] Envoi vers Santé Connect, puis contrôle dans chaque application utilisée (séance, distance, vitesse, tracé)
 - [ ] Envoi du GPX à Strava
 - [ ] Alertes d'appel et de message
+- [ ] Affichage en français et en anglais
 
 Si le système coupe l'enregistrement écran éteint, réglez la batterie de HaloLibre sur « Non restreinte » dans les réglages Android.
 
 ## Développer
 
-Compilation, tests et signature : [docs/COMPILER.md](docs/COMPILER.md). Protocole Bluetooth : [docs/PROTOCOLE.md](docs/PROTOCOLE.md).
+Compilation, tests, signature et publication : [docs/COMPILER.md](docs/COMPILER.md). Protocole Bluetooth : [docs/PROTOCOLE.md](docs/PROTOCOLE.md).
 
 ## Licence et origine
 

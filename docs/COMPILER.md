@@ -21,7 +21,9 @@ Sous Windows, remplacez `./gradlew` par `gradlew.bat`.
 
 La configuration Gradle charge aussi le module Android ; sans SDK, retirez temporairement `":app"` de `settings.gradle.kts` pour ne tester que `:core`.
 
-Les images des écrans sont écrites dans `app/build/captures/`. Elles servent à relire l'interface ; elles ne sont pas comparées automatiquement.
+Chaque texte de l'interface est écrit dans les deux langues, côte à côte : `tr("français", "english")` (voir `core/…/Lang.kt`). Seul le libellé du service d'alertes est dans les ressources Android.
+
+Les images des écrans sont écrites dans `app/build/captures/` (version anglaise dans `en/`). Elles servent à relire l'interface ; elles ne sont pas comparées automatiquement.
 
 ## Signature
 
@@ -55,19 +57,16 @@ Changer de clé oblige à désinstaller l'application, ce qui efface l'historiqu
 
 La carte (bibliothèque native) et le Bluetooth réel ne sont pas couverts par les tests.
 
-## Publier sur GitHub
+## Publier une version
 
-Créez un dépôt vide sur GitHub, puis :
-
-```sh
-git remote add origin https://github.com/VOTRE-COMPTE/halolibre.git
-git push -u origin main
-```
-
-Pour diffuser l'application, joignez l'APK à une « Release » GitHub plutôt que de l'ajouter à l'historique Git.
+1. Augmentez `versionCode` et `versionName` dans `app/build.gradle.kts`.
+2. Construisez les deux variantes à partir d'un dépôt sans modification en cours, en copiant chaque APK avant de construire le suivant : `HaloLibre-X.Y.Z-sans-alertes.apk` et `HaloLibre-X.Y.Z.apk`.
+3. Calculez les empreintes : `sha256sum HaloLibre-*.apk > SHA256SUMS.txt`.
+4. Rédigez les notes en français et en anglais dans `docs/releases/`.
+5. Créez la « Release » GitHub et joignez les trois fichiers. Les APK ne vont pas dans l'historique Git.
 
 ## Si l'installation de l'APK est bloquée
 
 Google Play Protect peut, sur certains marchés, [bloquer l'installation d'un APK hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare l'accès aux notifications. La variante `-PsansAlertes` ne le déclare pas ; elle perd les alertes d'appels et de messages. Les deux variantes ont le même identifiant et la même signature : l'une s'installe par-dessus l'autre.
 
-Pour garder les alertes, on peut essayer d'installer l'APK complet depuis un ordinateur avec [ADB](https://developer.android.com/tools/releases/platform-tools) : `adb install -r HaloLibre-0.1.1.apk`. Ce n'est pas garanti sur tous les téléphones. Si Android grise ensuite l'accès aux notifications, voir [les paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr).
+Pour garder les alertes, on peut essayer d'installer l'APK complet depuis un ordinateur avec [ADB](https://developer.android.com/tools/releases/platform-tools) : `adb install -r HaloLibre-0.2.0.apk`. Ce n'est pas garanti sur tous les téléphones. Si Android grise ensuite l'accès aux notifications, voir [les paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr).
