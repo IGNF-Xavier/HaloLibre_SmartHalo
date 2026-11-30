@@ -39,15 +39,15 @@ Each release comes as two files. **The only difference is call and message alert
 
 | File | Installation | Alerts |
 |---|---|---|
-| `HaloLibre-0.2.0-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
-| `HaloLibre-0.2.0.apk` | **Advanced**, with a computer | Yes |
+| `HaloLibre-0.3.0-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
+| `HaloLibre-0.3.0.apk` | **Advanced**, with a computer | Yes |
 
 The version with alerts requires notification access. In some markets, Google Play Protect may [block an app installed from outside a store](https://developers.google.com/android/play-protect/warning-dev-guidance) that declares this access, when it is opened from a browser, a chat app or a file manager. Keep Play Protect turned on.
 
 ### Simple installation: without alerts
 
 1. On your phone, open the [latest release page](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Download `HaloLibre-0.2.0-sans-alertes.apk`.
+2. Download `HaloLibre-0.3.0-sans-alertes.apk`.
 3. Open the downloaded file.
 4. If Android asks, allow installation from this source, then install.
 
@@ -55,14 +55,14 @@ The version with alerts requires notification access. In some markets, Google Pl
 
 This method uses [ADB](https://developer.android.com/tools/adb), Google's developer tool. **It is not guaranteed to work on every phone.**
 
-1. On a computer, download `HaloLibre-0.2.0.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
+1. On a computer, download `HaloLibre-0.3.0.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
 2. Copy the APK into the `platform-tools` folder.
 3. On the phone, in “About phone”, tap “Build number” 7 times (its location varies between brands).
 4. In “Developer options”, turn on “USB debugging”.
 5. Connect the phone to the computer with a USB data cable.
 6. Open a terminal in the `platform-tools` folder and run:
-   - Windows (PowerShell): `.\adb install -r HaloLibre-0.2.0.apk`
-   - macOS and Linux: `./adb install -r HaloLibre-0.2.0.apk`
+   - Windows (PowerShell): `.\adb install -r HaloLibre-0.3.0.apk`
+   - macOS and Linux: `./adb install -r HaloLibre-0.3.0.apk`
 7. Accept the debugging prompt on the phone. If the command had already failed, run it again. It should print `Success`.
 8. **Turn USB debugging off.**
 9. In the app, open the **SmartHalo** tab, turn on “Call and message alerts” and grant notification access.
@@ -72,7 +72,7 @@ Notification access technically lets an app see all notifications. HaloLibre onl
 
 ### Switching versions or updating
 
-Both files share the same app ID and signing key: install one **over** the other, **without uninstalling**. Uninstalling erases your ride history. To go from the version without alerts to the full one, use the advanced method.
+Both files share the same app ID and signing key: install one **over** the other, **without uninstalling**. Uninstalling erases your ride history and saved routes. To go from the version without alerts to the full one, use the advanced method.
 
 To check a download, compare its SHA-256 hash with the release's `SHA256SUMS.txt`.
 
@@ -82,12 +82,34 @@ To check a download, compare its SHA-256 hash with the release's `SHA256SUMS.txt
 2. In the **SmartHalo** tab, tap **“Find my SmartHalo”**. Tap the device to wake it up.
 3. If it is password-protected, enter the password.
 
+## Plan, save and start a route
+
+**Plan.** In the **Map** tab, tap **Plan a route** (or, in the search, “Plan a route between two points”). Pick the start, then the destination: an address, “My location” for the start, or a point you long-press (“Pick on the map”). Both ends stay at the top of the screen: tap one to change it, or tap ⇅ to prepare the way back. If you search for a destination directly, the route starts where you are.
+
+**Save.** Tap **Save** under the route. The suggested name is the destination; replace it if you like, and rename it later if needed. You will find your routes under **My routes** when you tap the “Where to?” bar; the ⋮ menu renames or deletes them. A saved route keeps its line on the phone: you can reopen and follow it offline (the base map may be missing). If it was computed from “My location”, the starting point used for that computation is the one kept.
+
+**Start.** When you start guidance, the app checks where you are.
+
+| Situation | What happens |
+|---|---|
+| You are on the route (within a few tens of metres) | Guidance follows it as it is |
+| Elsewhere, with “My location” as the start | The route is recalculated from here to the destination |
+| Elsewhere, with a chosen start or a saved route | You choose: **Go from here to the destination**, or **Go to the start, then follow the route** |
+| Elsewhere, with a GPX file | The same choices, plus **Start the track as it is** |
+| Position not known yet | Guidance follows the route shown |
+
+“Go from here” computes a new route, which may differ from the one you prepared. Computations need the Internet. **Compass** mode points straight at the destination, without asking.
+
+| Start and destination | My routes | When you start |
+|---|---|---|
+| ![Start and destination](docs/images/en/16-trajet-prepare.png) | ![My routes](docs/images/en/18-mes-trajets.png) | ![Choice at start](docs/images/en/24-lancement.png) |
+
 ## Features
 
 The four tabs are **Ride**, **Map**, **Rides** and **SmartHalo** (device).
 
 - **Ride**: speed, distance, time, average, goal; recording with the screen off; speed or goal shown on the ring.
-- **Map**: address suggestions in France, on-demand search outside France, long-press to pick a point, bike routing, turn-by-turn or compass guidance, rerouting when you leave the route, **GPX export and import**.
+- **Map**: routes between any two points, saved routes, address suggestions in France, on-demand search outside France, long-press to pick a point, bike routing, turn-by-turn or compass guidance, rerouting when you leave the route, **GPX export and import**.
 - **Base maps**: Plan IGN (French national map), “Aerial and roads” (IGN imagery with roads and names), or OpenFreeMap (worldwide).
 - **Past rides**: history, track on the map (green start, red finish, expandable map), statistics, export to Health Connect, GPX and TCX. Until the base map has loaded, the track is shown on its own.
 - **Device**: front light (manual or after dark), ring brightness, alarm and tap code, password, name, sounds, compass, travel mode, power off, last parking spot.
@@ -134,7 +156,7 @@ These behaviours come from reading the published firmware; the version on your d
 
 The list of original features comes from the Play Store listing, release notes and user reviews. We do not know **which of them depended on SmartHalo's servers**. The “Internet” column shows what the current version needs.
 
-| Original feature | HaloLibre 0.2 | Internet |
+| Original feature | HaloLibre 0.3 | Internet |
 |---|---|---|
 | Turn-by-turn guidance on OpenStreetMap | Yes | To compute and recompute routes |
 | GPX | Import and export | No |
@@ -172,7 +194,7 @@ HaloLibre writes a cycling session to **Health Connect** with its route, distanc
 
 ## Data and services
 
-Rides are stored on the phone; they are sent (Health Connect, GPX, TCX) when you ask, or according to the automatic export setting. Map services receive the areas on screen, including those of a past ride you are viewing. The app has no ads and no analytics. Uninstalling it erases your history: export what you want to keep.
+Rides and saved routes stay on the phone; rides are sent (Health Connect, GPX, TCX) when you ask, or according to the automatic export setting. Map services receive the areas on screen, including those of a past ride you are viewing. The app has no ads and no analytics. Uninstalling it erases your history and saved routes: export what you want to keep.
 
 | Purpose | Service | What is sent |
 |---|---|---|
@@ -194,6 +216,9 @@ Do this on foot or while stationary before relying on the app on the road.
 - [ ] Taps: check that “Last pattern received” shows up (the prototype did not listen for them)
 - [ ] Reassigned double tap: the light must no longer react; then restore the defaults
 - [ ] All three base maps, long-press, position, route line
+- [ ] Route between two points, start placed on the map, swap, keyboard opening and closing at the right time
+- [ ] Save, rename, delete a route; reopen it in aeroplane mode
+- [ ] Start on the route, then far from its start: try both choices, including outdoors with real GPS
 - [ ] Past ride on the map: framing, expanding, changing base map, airplane mode
 - [ ] Short ride with the screen off: distance compared with a reference, no interruption by battery saving
 - [ ] Guidance: ring arrows near a turn, deliberately leaving the route

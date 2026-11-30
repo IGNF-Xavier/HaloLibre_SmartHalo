@@ -1,6 +1,7 @@
 package org.halolibre.app.ui
 
 import org.halolibre.core.tr
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,18 +14,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.halolibre.app.R
 import org.halolibre.app.ride.GuideMode
 import org.halolibre.core.MapStyle
 import org.halolibre.core.Place
+import org.halolibre.core.Point
 import org.halolibre.core.Route
+import org.halolibre.core.SavedRoute
 
 /** La destination ou le fichier choisi, et son itinéraire. */
 data class Selection(
@@ -34,6 +42,30 @@ data class Selection(
     val route: Route? = null,
     val loading: Boolean = false,
     val problem: String? = null,
+    /** Renseignés quand le trajet affiché est enregistré. */
+    val savedId: Long? = null,
+    val savedTitle: String? = null,
+)
+
+enum class Endpoint { ORIGIN, DESTINATION }
+
+enum class LaunchOption {
+    /** Un nouvel itinéraire de la position actuelle à l'arrivée. */
+    FROM_HERE,
+    /** Rejoindre le départ prévu, puis suivre le trajet préparé. */
+    JOIN_START,
+    /** Le trajet tel quel : proposé pour un fichier GPX. */
+    AS_IS,
+}
+
+/** La question posée au lancement quand on n'est pas sur le trajet préparé. */
+data class LaunchChoice(
+    /** Distance jusqu'au départ du trajet, en mètres. */
+    val toStart: Double,
+    val position: Point,
+    val imported: Boolean,
+    /** Aller directement à l'arrivée a un sens (pas pour une boucle qui finit ici). */
+    val direct: Boolean,
 )
 
 data class MapUi(
@@ -45,6 +77,17 @@ data class MapUi(
     val searchNote: String? = null,
     val selection: Selection? = null,
     val style: MapStyle = MapStyle.IGN_PLAN,
+    /** Départ choisi ; null signifie « Ma position ». */
+    val origin: Place? = null,
+    /** Le point que la recherche en cours remplit. */
+    val searchFor: Endpoint = Endpoint.DESTINATION,
+    /** Saisie d'un trajet complet : l'arrivée est demandée juste après le départ. */
+    val planning: Boolean = false,
+    /** Point attendu d'un appui long sur la carte. */
+    val tapFor: Endpoint? = null,
+    val launching: Boolean = false,
+    val choice: LaunchChoice? = null,
+    val saved: List<SavedRoute> = emptyList(),
 )
 
 data class MapActions(
@@ -60,6 +103,18 @@ data class MapActions(
     val style: (MapStyle) -> Unit = {},
     val locate: () -> Unit = {},
     val fixMap: () -> Unit = {},
+    val plan: () -> Unit = {},
+    val edit: (Endpoint) -> Unit = {},
+    val myPosition: () -> Unit = {},
+    val chooseOnMap: () -> Unit = {},
+    val cancelTap: () -> Unit = {},
+    val swap: () -> Unit = {},
+    val launch: (LaunchOption) -> Unit = {},
+    val dismissChoice: () -> Unit = {},
+    val save: (String) -> Unit = {},
+    val openSaved: (SavedRoute) -> Unit = {},
+    val renameSaved: (Long, String) -> Unit = { _, _ -> },
+    val deleteSaved: (Long) -> Unit = {},
 )
 
 /** Durée indicative à 16 km/h, allure tranquille en ville. */
@@ -86,10 +141,18 @@ private fun PlaceRow(place: Place, onClick: () -> Unit) {
 @Composable
 private fun SearchField(ui: MapUi, actions: MapActions) {
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    // Le clavier suit la recherche : ouvert pour saisir un point, fermé dès qu'il est choisi.
+    LaunchedEffect(ui.searchOpen, ui.searchFor) {
+        if (!ui.searchOpen) focus.clearFocus()
+        else if (ui.planning || ui.selection != null) requester.requestFocus()
+    }
     TextField(
         value = ui.query, onValueChange = actions.query, singleLine = true,
-        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) actions.openSearch(true) },
-        placeholder = { Text(tr("Où allez-vous ?", "Where to?")) },
+        modifier = Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { if (it.isFocused) actions.openSearch(true) },
+        placeholder = {
+            Text(if (ui.searchFor == Endpoint.ORIGIN) tr("D'où partez-vous ?", "Where from?") else tr("Où allez-vous ?", "Where to?"))
+        },
         shape = CircleShape,
         leadingIcon = {
             if (ui.searchOpen) IconButton({ focus.clearFocus(); actions.openSearch(false) }) { Glyph(R.drawable.ic_back, tr("Fermer la recherche", "Close search")) }
@@ -111,14 +174,165 @@ private fun SearchField(ui: MapUi, actions: MapActions) {
     )
 }
 
+/** Ligne d'action en tête de recherche : « Ma position », « Choisir sur la carte »… */
 @Composable
-private fun RoutePanel(selection: Selection, actions: MapActions, modifier: Modifier) {
+private fun SearchAction(icon: Int, text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(icon, null, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(14.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun EndpointRow(color: Color, role: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = tr("Modifier", "Change"), onClick = onClick)
+            .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Les couleurs reprennent les points de la carte.
+        Box(Modifier.size(14.dp).background(color, CircleShape))
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Départ et arrivée du trajet affiché, chacun modifiable d'un toucher. */
+@Composable
+private fun Endpoints(ui: MapUi, actions: MapActions) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 8.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                EndpointRow(LocalSignal.current.turn, tr("Départ", "From"), ui.origin?.title ?: tr("Ma position", "My location")) {
+                    actions.edit(Endpoint.ORIGIN)
+                }
+                HorizontalDivider(Modifier.padding(start = 44.dp))
+                EndpointRow(MaterialTheme.colorScheme.error, tr("Arrivée", "To"), ui.selection!!.title) { actions.edit(Endpoint.DESTINATION) }
+            }
+            Column(Modifier.padding(end = 4.dp)) {
+                IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer le trajet", "Remove route")) }
+                IconButton(actions.swap) { Glyph(R.drawable.ic_swap, tr("Inverser départ et arrivée", "Swap start and destination")) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TapPrompt(end: Endpoint, onCancel: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 8.dp,
+    ) {
+        Row(Modifier.padding(start = 18.dp, top = 10.dp, bottom = 10.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (end == Endpoint.ORIGIN) tr("Appuyez longuement sur la carte pour placer le départ.", "Long press the map to set the start.")
+                else tr("Appuyez longuement sur la carte pour placer l'arrivée.", "Long press the map to set the destination."),
+                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+            )
+            TextButton(onCancel, Modifier.heightIn(min = 48.dp)) { Text(tr("Annuler", "Cancel")) }
+        }
+    }
+}
+
+@Composable
+private fun LaunchDialog(choice: LaunchChoice, actions: MapActions) {
+    val distance = Format.distance(choice.toStart)
+    AlertDialog(
+        onDismissRequest = actions.dismissChoice,
+        title = { Text(tr("Vous n'êtes pas sur ce trajet", "You are not on this route")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Son départ est à $distance d'ici.", "Its start is $distance from here."), Modifier.padding(bottom = 4.dp))
+                if (choice.direct) BigButton(
+                    tr("Partir d'ici vers l'arrivée", "Go from here to the destination"), { actions.launch(LaunchOption.FROM_HERE) },
+                )
+                QuietButton(
+                    if (choice.imported) tr("Rejoindre le début de la trace, puis la suivre", "Go to the start of the track, then follow it")
+                    else tr("Rejoindre le départ, puis suivre le trajet", "Go to the start, then follow the route"),
+                    { actions.launch(LaunchOption.JOIN_START) }, Modifier.fillMaxWidth(),
+                )
+                // Une trace importée peut être rejointe en cours de route, sans calcul ni réseau.
+                if (choice.imported) QuietButton(
+                    tr("Démarrer la trace telle quelle", "Start the track as it is"), { actions.launch(LaunchOption.AS_IS) }, Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(actions.dismissChoice) { Text(tr("Annuler", "Cancel")) } },
+    )
+}
+
+/** Saisie du titre d'un trajet, préremplie et sélectionnée pour être remplacée d'un seul geste. */
+@Composable
+private fun TitleDialog(heading: String, initial: String, action: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val requester = remember { FocusRequester() }
+    fun confirm() { onDismiss(); onConfirm(value.text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(heading) },
+        text = {
+            OutlinedTextField(
+                value, { if (it.text.length <= SavedRoute.TITLE_LENGTH) value = it },
+                Modifier.fillMaxWidth().focusRequester(requester), singleLine = true,
+                label = { Text(tr("Nom du trajet", "Route name")) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { confirm() }),
+            )
+            LaunchedEffect(Unit) { requester.requestFocus() }
+        },
+        confirmButton = { TextButton(::confirm) { Text(action) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Annuler", "Cancel")) } },
+    )
+}
+
+@Composable
+private fun SavedRow(saved: SavedRoute, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 60.dp).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(R.drawable.ic_route, null, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(saved.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val from = saved.origin?.title
+            val distance = "${Format.km(saved.route.length)} km"
+            Text(
+                if (from == null) distance else tr("$distance, départ : $from", "$distance, from: $from"),
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box {
+            IconButton({ menu = true }) { Glyph(R.drawable.ic_more, tr("Options de ${saved.title}", "Options for ${saved.title}")) }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(tr("Renommer", "Rename")) }, { menu = false; onRename() })
+                DropdownMenuItem({ Text(tr("Supprimer", "Delete")) }, { menu = false; onDelete() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutePanel(ui: MapUi, selection: Selection, actions: MapActions, compact: Boolean, modifier: Modifier) {
     Surface(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+            // Pour un trajet calculé, départ et arrivée sont déjà affichés en haut de l'écran.
+            if (selection.place == null) Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(top = 6.dp)) {
                     Text(selection.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (selection.detail.isNotEmpty()) Text(
@@ -128,8 +342,17 @@ private fun RoutePanel(selection: Selection, actions: MapActions, modifier: Modi
                 }
                 IconButton(actions.clear) { Glyph(R.drawable.ic_close, tr("Retirer la destination", "Remove destination")) }
             }
+            var naming by remember { mutableStateOf(false) }
+            if (naming) TitleDialog(
+                if (selection.savedId == null) tr("Enregistrer le trajet", "Save route") else tr("Renommer le trajet", "Rename route"),
+                selection.savedTitle ?: selection.title,
+                if (selection.savedId == null) tr("Enregistrer", "Save") else tr("Renommer", "Rename"),
+                { naming = false }, actions.save,
+            )
             Column(Modifier.padding(end = 8.dp)) {
                 val route = selection.route
+                // Pour un fichier importé, le titre figure déjà dans l'en-tête.
+                val saved = selection.savedTitle
                 when {
                     selection.loading -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 20.dp))
@@ -143,15 +366,34 @@ private fun RoutePanel(selection: Selection, actions: MapActions, modifier: Modi
                         }
                     }
                     route != null -> {
-                        Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        if (saved != null) Row(
+                            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Renommer", "Rename")) { naming = true }.heightIn(min = 44.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                tr("Enregistré : $saved", "Saved: $saved"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(tr("Renommer", "Rename"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Row(Modifier.padding(vertical = if (saved != null) 8.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                             Figure("Distance", Format.km(route.length), "km")
                             Figure(tr("Environ", "About"), "${estimatedMinutes(route.length)}", "min")
                             Figure(tr("Virages", "Turns"), "${route.maneuvers.size}", "")
                         }
-                        BigButton(tr("Démarrer le guidage", "Start guidance"), { actions.guide(GuideMode.TURNS) }, icon = R.drawable.ic_arrow)
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1f), R.drawable.ic_locate)
-                            QuietButton(tr("Exporter le GPX", "Export GPX"), actions.export, Modifier.weight(1f), R.drawable.ic_share)
+                        BigButton(
+                            if (ui.launching) tr("Préparation du guidage…", "Preparing guidance…") else tr("Démarrer le guidage", "Start guidance"),
+                            { actions.guide(GuideMode.TURNS) }, icon = R.drawable.ic_arrow, enabled = !ui.launching,
+                        )
+                        if (ui.origin != null && !compact) Text(
+                            tr("Pas encore au départ ? Au lancement, vous pourrez partir d'ici.", "Not at the start yet? When you begin, you can leave from where you are."),
+                            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (saved == null) QuietButton(tr("Enregistrer", "Save"), { naming = true }, Modifier.weight(1.25f))
+                            QuietButton(tr("Boussole", "Compass"), { actions.guide(GuideMode.COMPASS) }, Modifier.weight(1.1f))
+                            QuietButton(tr("Exporter GPX", "Export GPX"), actions.export, Modifier.weight(1.25f))
                         }
                         // Mentions demandées par le service d'itinéraire.
                         if (selection.place != null) {
@@ -177,23 +419,71 @@ private fun RoutePanel(selection: Selection, actions: MapActions, modifier: Modi
 fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map: @Composable (Modifier) -> Unit) {
     var choosingStyle by remember { mutableStateOf(false) }
     var panelHeight by remember { mutableIntStateOf(0) }
+    var topHeight by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val height = maxHeight
+        val compact = height < 640.dp
         map(Modifier.fillMaxSize())
-        Column(Modifier.align(Alignment.TopCenter).padding(12.dp)) {
-            SearchField(ui, actions)
+        val endpoints = ui.selection?.place != null && !ui.searchOpen && ui.tapFor == null
+        val panel = ui.selection != null && !ui.searchOpen && ui.tapFor == null
+        Column(Modifier.align(Alignment.TopCenter).padding(12.dp).onHeight { topHeight = it }) {
+            when {
+                ui.tapFor != null -> TapPrompt(ui.tapFor, actions.cancelTap)
+                endpoints -> Endpoints(ui, actions)
+                else -> SearchField(ui, actions)
+            }
             if (ui.searchOpen) {
                 Surface(
                     Modifier.fillMaxWidth().padding(top = 8.dp).weight(1f, fill = false),
                     shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 8.dp,
                 ) {
                     val showRecent = ui.query.length < 3
+                    val choosingEnd = ui.planning || ui.selection?.place != null
+                    var renaming by remember { mutableStateOf<SavedRoute?>(null) }
+                    var deleting by remember { mutableStateOf<SavedRoute?>(null) }
+                    renaming?.let { r ->
+                        TitleDialog(tr("Renommer le trajet", "Rename route"), r.title, tr("Renommer", "Rename"), { renaming = null }) {
+                            actions.renameSaved(r.id, it)
+                        }
+                    }
+                    deleting?.let { r ->
+                        Confirm(
+                            tr("Supprimer ce trajet ?", "Delete this route?"),
+                            tr("« ${r.title} » sera effacé de ce téléphone.", "“${r.title}” will be removed from this phone."),
+                            tr("Supprimer", "Delete"), danger = true, onDismiss = { deleting = null }, onConfirm = { actions.deleteSaved(r.id) },
+                        )
+                    }
                     LazyColumn(Modifier.padding(vertical = 4.dp)) {
+                        if (ui.planning && ui.searchFor == Endpoint.DESTINATION) item {
+                            val from = ui.origin?.title ?: tr("Ma position", "My location")
+                            Text(
+                                tr("Départ : $from", "From: $from"), Modifier.padding(16.dp, 10.dp),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (showRecent && ui.searchFor == Endpoint.ORIGIN) item {
+                            SearchAction(R.drawable.ic_locate, tr("Ma position", "My location"), actions.myPosition)
+                        }
+                        if (showRecent && choosingEnd) item {
+                            SearchAction(R.drawable.ic_pin, tr("Choisir sur la carte", "Pick on the map"), actions.chooseOnMap)
+                        }
+                        if (showRecent && !choosingEnd) item {
+                            SearchAction(R.drawable.ic_route, tr("Planifier un trajet entre deux points", "Plan a route between two points"), actions.plan)
+                        }
+                        if (showRecent && !choosingEnd && ui.saved.isNotEmpty()) {
+                            item {
+                                Text(tr("Mes trajets", "My routes"), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
+                            }
+                            items(ui.saved, key = { it.id }) { r ->
+                                SavedRow(r, { actions.openSaved(r) }, { renaming = r }, { deleting = r })
+                            }
+                        }
                         if (showRecent && ui.recent.isEmpty()) item {
                             Text(tr("Saisissez une adresse, une gare, un lieu.", "Type an address, a station, a place."), Modifier.padding(16.dp))
                         }
                         if (showRecent && ui.recent.isNotEmpty()) item {
-                            Text(tr("Destinations récentes", "Recent destinations"), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Lieux récents", "Recent places"), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.titleSmall)
                         }
                         items(if (showRecent) ui.recent else ui.results) { place -> PlaceRow(place) { actions.pick(place) } }
                         if (!showRecent) item {
@@ -207,33 +497,41 @@ fun MapScreen(ui: MapUi, actions: MapActions, modifier: Modifier = Modifier, map
             }
         }
         if (!ui.searchOpen) {
-            val lift = if (ui.selection != null) with(density) { panelHeight.toDp() } else 0.dp
-            Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = lift + 36.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                @Composable
-                fun tool(icon: Int, label: String, onClick: () -> Unit) = FilledTonalIconButton(
+            val lift = if (panel) with(density) { panelHeight.toDp() } else 0.dp
+            val routeShown = ui.selection != null || ui.tapFor != null
+            // Place restante entre le cadre du haut et le panneau du bas.
+            val free = height - lift - with(density) { topHeight.toDp() } - 24.dp
+            val tools = buildList<Triple<Int, String, () -> Unit>> {
+                if (!routeShown) add(Triple(R.drawable.ic_route, tr("Planifier un trajet", "Plan a route"), actions.plan))
+                add(Triple(R.drawable.ic_layers, tr("Choisir le fond de carte", "Choose the base map")) { choosingStyle = true })
+                if (!routeShown) add(Triple(R.drawable.ic_import, tr("Importer un fichier GPX", "Import a GPX file"), actions.importGpx))
+                add(Triple(R.drawable.ic_locate, tr("Me situer", "Find me"), actions.locate))
+            }
+            @Composable
+            fun buttons() = tools.forEach { (icon, label, onClick) ->
+                FilledTonalIconButton(
                     onClick, Modifier.size(52.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) { Glyph(icon, label) }
-                tool(R.drawable.ic_layers, tr("Choisir le fond de carte", "Choose the base map")) { choosingStyle = true }
-                tool(R.drawable.ic_import, tr("Importer un fichier GPX", "Import a GPX file"), actions.importGpx)
-                tool(R.drawable.ic_locate, tr("Me situer", "Find me"), actions.locate)
             }
+            val place = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = lift + 36.dp)
+            // En colonne si la hauteur le permet, sinon en ligne ; jamais par-dessus le cadre du haut.
+            if (free >= 62.dp * tools.size + 36.dp) Column(place, verticalArrangement = Arrangement.spacedBy(10.dp)) { buttons() }
+            else if (free >= 96.dp) Row(place, horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons() }
         }
         // Mention obligatoire de la source des données.
         Surface(
             Modifier.align(Alignment.BottomStart).padding(
-                start = 8.dp, bottom = (if (ui.selection != null) with(density) { panelHeight.toDp() } else 0.dp) + 6.dp,
+                start = 8.dp, bottom = (if (panel) with(density) { panelHeight.toDp() } else 0.dp) + 6.dp,
             ),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), shape = RoundedCornerShape(6.dp),
         ) { Text(ui.style.attribution, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall) }
-        if (ui.selection != null && !ui.searchOpen) RoutePanel(
-            ui.selection, actions,
+        if (panel) RoutePanel(
+            ui, ui.selection!!, actions, compact,
             Modifier.align(Alignment.BottomCenter).then(Modifier.onHeight { panelHeight = it }),
         )
     }
+    ui.choice?.let { LaunchDialog(it, actions) }
     if (choosingStyle) StyleSheet(ui.style, actions.style) { choosingStyle = false }
 }
 

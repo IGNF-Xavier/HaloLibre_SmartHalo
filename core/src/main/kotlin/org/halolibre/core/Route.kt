@@ -5,7 +5,11 @@ import kotlin.math.abs
 /** Changement de direction situé à [at] mètres du départ ; [angle] positif vers la droite. */
 data class Maneuver(val at: Double, val angle: Int, val label: String)
 
-class Route(val points: List<Point>, maneuvers: List<Maneuver>? = null, val name: String = "") {
+/** [joinAt] : pour un trajet précédé d'une approche, distance à laquelle commence le trajet préparé. */
+class Route(
+    val points: List<Point>, maneuvers: List<Maneuver>? = null, val name: String = "",
+    val joinAt: Double? = null,
+) {
     init { require(points.size >= 2) { tr("un itinéraire compte au moins deux points", "a route needs at least two points") } }
 
     val cumulative: DoubleArray = DoubleArray(points.size).also {
@@ -87,7 +91,7 @@ data class NavUpdate(
 
 class Navigator(
     val route: Route,
-    private val offRouteMeters: Double = 45.0,
+    private val offRouteMeters: Double = OFF_ROUTE_METERS,
     private val arrivalMeters: Double = 25.0,
 ) {
     private var along = 0.0
@@ -95,6 +99,10 @@ class Navigator(
     private var strikes = 0
 
     private data class Match(val along: Double, val distance: Double)
+
+    companion object {
+        const val OFF_ROUTE_METERS = 45.0
+    }
 
     private fun match(p: Point, from: Double, to: Double): Match? {
         var best: Match? = null

@@ -20,6 +20,7 @@ import org.halolibre.core.Commands
 import org.halolibre.core.Gestures
 import org.halolibre.app.ble.HaloConnection
 import org.halolibre.app.data.RideStore
+import org.halolibre.app.data.RouteStore
 import org.halolibre.app.data.SecretStore
 import org.halolibre.app.data.SettingsStore
 import org.halolibre.app.health.HealthExport
@@ -31,6 +32,7 @@ class Graph(context: Context) {
     val settings = SettingsStore(context)
     val secrets = SecretStore(context)
     val rides = RideStore(context)
+    val routes = RouteStore(context)
     val health = HealthExport(context)
     val halo = HaloConnection(context, settings, secrets, scope)
     val ride = RideController(context, halo, settings, rides, scope)

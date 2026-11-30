@@ -39,15 +39,15 @@ Chaque version est proposée en deux fichiers. **La seule différence : les aler
 
 | Fichier | Installation | Alertes |
 |---|---|---|
-| `HaloLibre-0.2.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
-| `HaloLibre-0.2.0.apk` | **Avancée**, avec un ordinateur | Oui |
+| `HaloLibre-0.3.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
+| `HaloLibre-0.3.0.apk` | **Avancée**, avec un ordinateur | Oui |
 
 La version avec alertes demande l'accès aux notifications. Google Play Protect peut, sur certains marchés, [bloquer l'installation d'une application hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare cet accès, lorsqu'elle est ouverte depuis un navigateur, une messagerie ou un gestionnaire de fichiers. Gardez Play Protect activé.
 
 ### Installation simple : sans alertes
 
 1. Sur le téléphone, ouvrez la [page de la dernière version](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Téléchargez `HaloLibre-0.2.0-sans-alertes.apk`.
+2. Téléchargez `HaloLibre-0.3.0-sans-alertes.apk`.
 3. Ouvrez le fichier téléchargé.
 4. Si Android le demande, autorisez l'installation depuis cette source, puis installez.
 
@@ -55,14 +55,14 @@ La version avec alertes demande l'accès aux notifications. Google Play Protect 
 
 Cette méthode passe par [ADB](https://developer.android.com/tools/adb), l'outil de Google pour les développeurs. **Son succès n'est pas garanti sur tous les téléphones.**
 
-1. Sur l'ordinateur, téléchargez `HaloLibre-0.2.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
+1. Sur l'ordinateur, téléchargez `HaloLibre-0.3.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
 2. Copiez l'APK dans le dossier `platform-tools`.
 3. Sur le téléphone, dans « À propos du téléphone », touchez 7 fois « Numéro de build » (ou « Numéro de version » ; l'emplacement varie selon la marque).
 4. Dans « Options pour les développeurs », activez « Débogage USB ».
 5. Reliez le téléphone à l'ordinateur par un câble USB de données.
 6. Ouvrez un terminal dans le dossier `platform-tools` et lancez :
-   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.2.0.apk`
-   - macOS et Linux : `./adb install -r HaloLibre-0.2.0.apk`
+   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.3.0.apk`
+   - macOS et Linux : `./adb install -r HaloLibre-0.3.0.apk`
 7. Sur le téléphone, acceptez la demande de débogage. Si la commande avait déjà échoué, relancez-la. Elle doit afficher `Success`.
 8. **Désactivez le débogage USB.**
 9. Dans l'application, onglet **SmartHalo**, activez « Alertes d'appels et de messages » et accordez l'accès aux notifications.
@@ -72,7 +72,7 @@ L'accès aux notifications permet techniquement de toutes les voir. HaloLibre n'
 
 ### Changer de version ou mettre à jour
 
-Les deux fichiers ont le même identifiant et la même clé de signature : installez l'un **par-dessus** l'autre, **sans désinstaller**. Désinstaller efface l'historique des sorties. La version sans alertes se remplace par la version complète avec la méthode avancée.
+Les deux fichiers ont le même identifiant et la même clé de signature : installez l'un **par-dessus** l'autre, **sans désinstaller**. Désinstaller efface l'historique des sorties et les trajets enregistrés. La version sans alertes se remplace par la version complète avec la méthode avancée.
 
 Pour contrôler un téléchargement, comparez son empreinte SHA-256 à celle du fichier `SHA256SUMS.txt` de la version.
 
@@ -82,10 +82,32 @@ Pour contrôler un téléchargement, comparez son empreinte SHA-256 à celle du 
 2. Onglet **SmartHalo**, puis **Chercher mon SmartHalo**. Touchez l'appareil pour le réveiller.
 3. S'il est protégé, saisissez le mot de passe.
 
+## Préparer, enregistrer et lancer un trajet
+
+**Préparer.** Onglet **Carte**, bouton **Planifier un trajet** (ou, dans la recherche, « Planifier un trajet entre deux points »). Choisissez le départ puis l'arrivée : une adresse, « Ma position » pour le départ, ou un point désigné par un appui long (« Choisir sur la carte »). Le départ et l'arrivée restent affichés en haut : touchez-en un pour le modifier, ou le bouton ⇅ pour préparer le retour. Si vous cherchez directement une destination, le trajet part de votre position.
+
+**Enregistrer.** Touchez **Enregistrer** sous le trajet. Le nom proposé est celui de la destination ; remplacez-le si vous le souhaitez, et renommez-le plus tard au besoin. Les trajets se retrouvent sous **Mes trajets** en touchant la barre « Où allez-vous ? » ; le menu ⋮ permet de renommer ou de supprimer. Un trajet enregistré garde son tracé sur le téléphone : il se rouvre et se suit sans réseau (le fond de carte peut manquer). S'il a été calculé depuis « Ma position », c'est le point de départ de ce calcul qui est gardé.
+
+**Lancer.** Au moment de démarrer le guidage, l'application regarde où vous êtes.
+
+| Situation | Ce qui se passe |
+|---|---|
+| Vous êtes sur le trajet (à quelques dizaines de mètres) | Le guidage le suit tel quel |
+| Ailleurs, avec « Ma position » comme départ | L'itinéraire est recalculé d'ici vers l'arrivée |
+| Ailleurs, avec un départ choisi ou un trajet enregistré | Vous choisissez : **Partir d'ici vers l'arrivée**, ou **Rejoindre le départ, puis suivre le trajet** |
+| Ailleurs, avec un fichier GPX | Mêmes choix, plus **Démarrer la trace telle quelle** |
+| Position pas encore connue | Le guidage suit le trajet affiché |
+
+« Partir d'ici » calcule un nouvel itinéraire, qui peut différer du trajet préparé. Les calculs demandent Internet. Le mode **Boussole** pointe directement vers l'arrivée, sans cette question.
+
+| Départ et arrivée | Mes trajets | Au lancement |
+|---|---|---|
+| ![Départ et arrivée](docs/images/16-trajet-prepare.png) | ![Mes trajets](docs/images/18-mes-trajets.png) | ![Choix au lancement](docs/images/24-lancement.png) |
+
 ## Ce que fait l'application
 
 - **Rouler** : vitesse, distance, durée, moyenne, objectif ; enregistrement écran éteint ; l'anneau affiche la vitesse ou l'objectif.
-- **Carte** : suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
+- **Carte** : trajet entre deux points au choix, trajets enregistrés, suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
 - **Fonds de carte** : Plan IGN, photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
 - **Sorties** : historique, tracé sur la carte (départ en vert, arrivée en rouge, carte à agrandir), statistiques, envoi vers Santé Connect, export GPX et TCX. Tant que le fond de carte n'est pas chargé, le tracé s'affiche seul.
 - **SmartHalo** : éclairage (manuel ou à la nuit), luminosité de l'anneau, alarme et code tactile, mot de passe, nom, sons, boussole, mode transport, extinction, dernier stationnement.
@@ -132,7 +154,7 @@ Ces comportements viennent de la lecture du micrologiciel publié ; la version i
 
 La liste des anciennes fonctions vient de la fiche Play Store, des notes de version et d'avis d'utilisateurs. Nous ne savons pas **lesquelles dépendaient des serveurs de SmartHalo**. La colonne « Internet » indique ce qu'exige la version actuelle.
 
-| Ancienne fonction | HaloLibre 0.2 | Internet |
+| Ancienne fonction | HaloLibre 0.3 | Internet |
 |---|---|---|
 | Guidage virage par virage sur OpenStreetMap | Oui | Pour calculer et recalculer l'itinéraire |
 | GPX | Import et export | Non |
@@ -170,7 +192,7 @@ HaloLibre écrit dans **Santé Connect** une séance de type vélo avec son trac
 
 ## Données et services utilisés
 
-Les sorties sont enregistrées sur le téléphone ; leur envoi (Santé Connect, GPX, TCX) se fait à votre demande ou selon le réglage d'envoi automatique. Les services de carte reçoivent les zones affichées, y compris celles d'une sortie que vous consultez. L'application n'a ni publicité ni mesure d'audience. La désinstaller efface l'historique : exportez ce que vous voulez garder.
+Les sorties et les trajets enregistrés restent sur le téléphone ; l'envoi des sorties (Santé Connect, GPX, TCX) se fait à votre demande ou selon le réglage d'envoi automatique. Les services de carte reçoivent les zones affichées, y compris celles d'une sortie que vous consultez. L'application n'a ni publicité ni mesure d'audience. La désinstaller efface l'historique et les trajets enregistrés : exportez ce que vous voulez garder.
 
 | Usage | Service | Ce qui est envoyé |
 |---|---|---|
@@ -192,6 +214,9 @@ Hors connexion, le guidage sur un itinéraire déjà calculé ou importé contin
 - [ ] Tapotements : vérifier que « Dernier rythme reçu » s'affiche (le prototype ne les écoutait pas)
 - [ ] Double appui réattribué : le feu ne doit plus réagir ; puis retour aux réglages d'origine
 - [ ] Les trois fonds de carte, appui long, position, tracé de l'itinéraire
+- [ ] Trajet entre deux points, départ placé sur la carte, inversion, clavier qui s'ouvre et se ferme au bon moment
+- [ ] Enregistrer, renommer, supprimer un trajet ; le rouvrir en mode avion
+- [ ] Lancement sur le trajet, puis loin du départ : essayer les deux choix, y compris dehors avec un GPS réel
 - [ ] Tracé d'une sortie sur la carte : cadrage, agrandissement, changement de fond, mode avion
 - [ ] Sortie courte écran éteint : distance comparée à une référence, absence de coupure par l'économie de batterie
 - [ ] Guidage : flèches de l'anneau à l'approche d'un virage, sortie volontaire du trajet

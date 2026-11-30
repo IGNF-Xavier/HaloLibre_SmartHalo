@@ -32,6 +32,7 @@ import org.halolibre.core.RideStats
 import org.halolibre.core.Route
 import org.halolibre.core.Sun
 import org.halolibre.core.TapAction
+import org.halolibre.core.followedBy
 import java.util.Calendar
 
 enum class GuideMode {
@@ -46,6 +47,8 @@ data class Guide(
     val mode: GuideMode = GuideMode.TURNS,
     /** Connue pour un itinéraire calculé ici : permet de recalculer. Absente pour un fichier GPX. */
     val destination: Point? = null,
+    /** Trajet préparé à rejoindre : [route] commence alors par l'approche jusqu'à son départ. */
+    val tail: Route? = null,
 )
 
 data class RideState(
@@ -86,6 +89,8 @@ class RideController(
     private var lightDecided = false
     private var jobs = mutableListOf<Job>()
     var onFinished: (Long) -> Unit = {}
+    /** Accès au service d'itinéraire ; remplacé dans les tests. */
+    internal var fetch: suspend (String) -> String = { Http.get(it) }
 
     init {
         // Les tapotements agissent dès que le SmartHalo est connecté, en sortie ou non.
@@ -173,17 +178,21 @@ class RideController(
 
     private fun reroute(from: Point) {
         val guide = _state.value.guide ?: return
-        val target = guide.destination ?: return
+        // Tant que l'approche n'est pas finie, on vise toujours le départ du trajet préparé.
+        val joinAt = guide.route.joinAt ?: 0.0
+        val tail = guide.tail?.takeIf { (_state.value.nav?.distanceAlong ?: 0.0) < joinAt - 30 }
+        val target = tail?.points?.first() ?: guide.destination ?: return
         val now = System.currentTimeMillis()
         if (_state.value.rerouting || now - lastReroute < 20_000) return
         lastReroute = now
         _state.update { it.copy(rerouting = true) }
         scope.launch {
             val route = runCatching {
-                Online.parseRoute(Http.get(Online.routeUrl(from, target, settings.value.routeServer)), guide.route.name)
+                val found = Online.parseRoute(fetch(Online.routeUrl(from, target, settings.value.routeServer)), guide.route.name)
+                if (tail != null) found.followedBy(tail) else found
             }.getOrNull()
             if (_state.value.guide === guide) {
-                if (route != null) setGuide(guide.copy(route = route)) else _state.update { it.copy(rerouting = false) }
+                if (route != null) setGuide(guide.copy(route = route, tail = tail)) else _state.update { it.copy(rerouting = false) }
             }
         }
     }

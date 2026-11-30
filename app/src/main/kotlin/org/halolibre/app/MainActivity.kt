@@ -19,7 +19,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +81,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // La langue peut avoir changé (téléphone ou réglage de l'application) : l'écran est alors recréé.
         Lang.use(resources.configuration.locales[0].language)
+        // Le service GPS ne peut être lancé que lorsque l'application est à l'écran.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { model.readyGuide.collect { it?.let(model::begin) } }
+        }
         enableEdgeToEdge()
         setContent {
             HaloTheme {
@@ -150,12 +156,7 @@ class MainActivity : ComponentActivity() {
         tr("Une sortie a besoin de la position précise. Accordez-la dans les réglages Android.", "A ride needs precise location. Grant it in Android settings."), action,
     )
 
-    private fun guide(mode: GuideMode) = withRide {
-        val guide = model.guideFor(mode) ?: return@withRide
-        model.graph.ride.start(guide)
-        model.clearSelection()
-        model.tab = Tab.RIDE
-    }
+    private fun guide(mode: GuideMode) = withRide { model.startGuidance(mode) }
 
     // ---- Fichiers ----
 

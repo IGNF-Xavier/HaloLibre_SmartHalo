@@ -18,6 +18,7 @@ private fun topics() = listOf(
         tr("pour classer les résultats. Le bouton « Chercher hors de France » l'envoie au service Nominatim d'OpenStreetMap.", "to rank the results. The “Search outside France” button sends it to OpenStreetMap's Nominatim service."),
     tr("Itinéraires", "Routes") to tr("Les points de départ et d'arrivée sont envoyés au serveur de calcul de l'association FOSSGIS ", "Start and destination are sent to the routing server run by the FOSSGIS association ") +
         "(routing.openstreetmap.de).",
+    tr("Trajets enregistrés", "Saved routes") to tr("Les trajets que vous enregistrez, avec leur départ et leur arrivée, restent sur ce téléphone.", "The routes you save, with their start and destination, stay on this phone."),
     tr("Fonds de carte", "Base maps") to tr("Les zones affichées sont demandées à l'IGN ou à OpenFreeMap, selon le fond choisi.", "The areas on screen are requested from IGN or OpenFreeMap, depending on the base map."),
     tr("Notifications du téléphone", "Phone notifications") to tr("Si vous activez les alertes, seule la catégorie de la notification (appel ou message) est ", "If you turn alerts on, only the notification category (call or message) is ") +
         tr("lue. Son contenu et son expéditeur ne le sont pas.", "read. Its content and sender are not."),

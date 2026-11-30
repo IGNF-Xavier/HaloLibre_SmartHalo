@@ -14,6 +14,7 @@ import org.halolibre.app.R
 import org.halolibre.app.Tab
 import org.halolibre.app.map.HaloMap
 import org.halolibre.app.map.MapContent
+import org.halolibre.app.map.MapMargins
 
 private fun tabs() = listOf(
     Triple(Tab.RIDE, tr("Rouler", "Ride"), R.drawable.ic_ring),
@@ -62,6 +63,7 @@ fun AppScreen(model: AppModel, platform: Platform) {
     BackHandler(model.tab == Tab.HISTORY && model.history.open != null) { model.openRide(null) }
     BackHandler(model.tab == Tab.MAP && model.map.selection != null) { model.clearSelection() }
     BackHandler(model.tab == Tab.MAP && model.map.searchOpen) { model.openSearch(false) }
+    BackHandler(model.tab == Tab.MAP && model.map.tapFor != null) { model.cancelTap() }
 
     AppFrame(model.tab, { model.tab = it; if (it == Tab.HISTORY) model.loadHistory() }, snackbar) { modifier ->
         when (model.tab) {
@@ -87,7 +89,14 @@ fun AppScreen(model: AppModel, platform: Platform) {
                 model.map,
                 MapActions(
                     query = model::query, openSearch = model::openSearch, worldSearch = model::worldSearch,
-                    pick = model::pick, clear = model::clearSelection, retry = platform.allowLocation,
+                    pick = model::pick, clear = model::clearSelection,
+                    // Avec un départ choisi, la localisation n'est pas nécessaire pour réessayer.
+                    retry = { if (model.map.origin != null) model.retryRoute() else platform.allowLocation() },
+                    plan = model::plan, edit = model::editEndpoint, myPosition = model::useMyPosition,
+                    chooseOnMap = model::chooseOnMap, cancelTap = model::cancelTap, swap = model::swap,
+                    launch = model::launchWith, dismissChoice = model::dismissChoice,
+                    save = model::saveRoute, openSaved = model::openRoute,
+                    renameSaved = model::renameRoute, deleteSaved = model::deleteRoute,
                     guide = platform.guide, export = platform.exportRoute, importGpx = platform.importGpx,
                     style = model::mapStyle, locate = platform.locate, fixMap = platform.fixMap,
                 ),
@@ -99,6 +108,10 @@ fun AppScreen(model: AppModel, platform: Platform) {
                         style = model.map.style, route = route?.points ?: emptyList(),
                         destination = model.map.selection?.place?.point ?: route?.points?.last(),
                         position = ride.position ?: model.position, recenter = model.recenter,
+                        origin = model.map.origin?.point
+                            ?: model.map.selection?.takeIf { it.place == null }?.route?.points?.first(),
+                        // Les points de départ et d'arrivée occupent le haut de la carte.
+                        margins = if (model.map.selection?.place != null) MapMargins(48, 190, 290) else MapMargins(48, 110, 320),
                     ),
                     model::pickPoint, mapModifier,
                 )

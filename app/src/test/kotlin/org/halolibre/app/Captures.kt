@@ -8,6 +8,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -103,6 +106,74 @@ open class Captures {
 
     @Test fun carteItineraire() = shot("05-itineraire", Tab.MAP) {
         MapScreen(MapUi(selection = Selection(place.title, place.detail, place, route)), MapActions(), it, fakeMap)
+    }
+
+    private val planned = Selection(place.title, place.detail, place, route)
+    private val departure = Place("Place de la Nation", trace.first(), "75011 Paris")
+    private val saved = listOf(
+        SavedRoute(2, "Aller au travail", route, departure, place),
+        SavedRoute(1, "Boucle du dimanche", Route(trace.reversed(), emptyList())),
+    )
+
+    /** Les boîtes de dialogue ont leur propre fenêtre : on la photographie à part. */
+    private fun dialogShot(name: String) {
+        val folder = if (Lang.english) "build/captures/en" else "build/captures"
+        rule.onNode(isDialog()).captureRoboImage("$folder/$name.png")
+    }
+
+    private fun frames() = repeat(30) {
+        rule.mainClock.advanceTimeByFrame()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
+    @Test fun trajetPrepare() = shot("16-trajet-prepare", Tab.MAP) {
+        MapScreen(MapUi(selection = planned, origin = departure), MapActions(), it, fakeMap)
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
+    @Test fun trajetEnregistrePetitEcran() = shot("17-trajet-enregistre", Tab.MAP) {
+        MapScreen(MapUi(selection = planned.copy(savedId = 2, savedTitle = "Aller au travail"), origin = departure), MapActions(), it, fakeMap)
+    }
+
+    @Test fun mesTrajets() = shot("18-mes-trajets", Tab.MAP) {
+        MapScreen(MapUi(searchOpen = true, saved = saved, recent = listOf(place)), MapActions(), it, fakeMap)
+    }
+
+    @Test fun choixDepart() = shot("19-choix-depart", Tab.MAP) {
+        MapScreen(MapUi(searchOpen = true, searchFor = Endpoint.ORIGIN, planning = true, saved = saved, recent = listOf(place)), MapActions(), it, fakeMap)
+    }
+
+    @Test fun pointSurLaCarte() = shot("20-point-carte", Tab.MAP) {
+        MapScreen(MapUi(tapFor = Endpoint.ORIGIN), MapActions(), it, fakeMap)
+    }
+
+    @Test fun enregistrer() {
+        var title: String? = null
+        shot("21-avant-enregistrement", Tab.MAP) {
+            MapScreen(MapUi(selection = planned), MapActions(save = { t -> title = t }), it, fakeMap)
+        }
+        // Le curseur qui clignote empêche le test de « s'arrêter » : on pilote alors l'horloge à la main.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText(tr("Enregistrer", "Save")).performClick()
+        frames()
+        dialogShot("22-nommer")
+        // Le nom de la destination est proposé : un appui sur le bouton de la fenêtre suffit.
+        rule.onNode(hasText(tr("Enregistrer", "Save")) and hasAnyAncestor(isDialog())).performClick()
+        frames()
+        assertEquals("Gare de Lyon", title)
+    }
+
+    @Test fun lancementAilleurs() {
+        var chosen: LaunchOption? = null
+        shot("23-avant-lancement", Tab.MAP) {
+            MapScreen(
+                MapUi(selection = planned, origin = departure, choice = LaunchChoice(2400.0, trace[3], false, true)),
+                MapActions(launch = { o -> chosen = o }), it, fakeMap,
+            )
+        }
+        dialogShot("24-lancement")
+        rule.onNodeWithText(tr("Partir d'ici vers l'arrivée", "Go from here to the destination")).performClick()
+        assertEquals(LaunchOption.FROM_HERE, chosen)
     }
 
     @Test fun sorties() = shot("06-sorties", Tab.HISTORY) {
