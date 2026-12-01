@@ -4,25 +4,15 @@
 
 Free, open-source Android app for the **SmartHalo 1**, the LED-ring bike accessory whose maker has gone out of business. It talks to the device directly over Bluetooth: no account, no server run by this project.
 
-**[Download the latest release](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest)** · Android 8 or later · interface in English and French
+**[Download the latest release](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest)** · Android 8 or later
 
 > [!IMPORTANT]
-> ## Address search was designed for France
-> The **type-ahead suggestions** come from the geocoding service of the French national platform, [Géoplateforme (IGN)](https://geoservices.ign.fr/). **They only cover France.** When you type a foreign place, you may be offered French addresses with a similar name.
+> **Address search was designed for France.** Type-ahead suggestions come from the geocoding service of the French national platform, [Géoplateforme (IGN)](https://geoservices.ign.fr/), and **only cover France**: for a foreign place, you may be offered French addresses with a similar name.
 >
-> **Outside France, there is a workaround:**
-> 1. Type the place with its city and country.
-> 2. Ignore the suggestions and tap **“Search outside France (OpenStreetMap)”**, below the list. The keyboard's search key does not start this search.
-> 3. Pick a result.
-> 4. For the base map, switch to **OpenFreeMap**, which covers the whole world.
->
-> You can also **long-press the map** to choose a destination, or **import a GPX file**.
->
-> Example checked on 30 November 2026 with direct requests to the services: for “Gare centrale de Bruxelles” (Brussels Central station), Géoplateforme suggested French addresses (“Allée de Bruxelles”); the OpenStreetMap search found the station, and the bike routing service (now the fallback one) answered in Brussels.
+> **Outside France:** type the place with its city and country, then tap **“Search outside France (OpenStreetMap)”** below the list (the keyboard's search key does not start this search). Use the worldwide **OpenFreeMap** base map. You can also **long-press the map** or **import a GPX file**.
 
 > [!IMPORTANT]
-> ## Bike routing: we are waiting for Géoplateforme
-> **We are strongly awaiting bicycle routing from the Géoplateforme (IGN), the French national mapping platform.** HaloLibre relies on it for address search, three base maps and the elevation profile. For bike routes, the app uses public OpenStreetMap servers (FOSSGIS). In November 2026, [the page of IGN's own map app](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) (in French) says bike routing is under study.
+> **We are strongly awaiting bicycle routing from the Géoplateforme (IGN).** In the meantime, routes come from public OpenStreetMap servers (FOSSGIS).
 
 | Ride | Search | Route | Past ride | Device |
 |---|---|---|---|---|
@@ -30,98 +20,44 @@ Free, open-source Android app for the **SmartHalo 1**, the LED-ring bike accesso
 
 *Pictures with sample data. The map is missing or replaced by a flat colour.*
 
-## New in 0.5: the IGN cycling map
+## Features
 
-<img src="docs/images/plan-velo.png" width="300" alt="IGN cycling map with a route highlighted in pink">
-
-*Preview rendered in a browser, Bastille – Austerlitz area, Paris. Map © IGN Géoplateforme; route © OpenStreetMap contributors.*
-
-In the Map tab, pick the **IGN cycling map**: cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple. Details appear as you zoom in. France.
-
-Your route is **highlighted in pink, beneath the cycling network**: a blue or green line following the band means the route follows or runs alongside a cycle facility; an empty band means none is drawn there. It is read by eye: a nearby track may fall inside the band, and the route (OpenStreetMap) may differ from the network shown (IGN).
-
-## Added in 0.4: handlebar mode, route options, elevation profile
-
-| Route options | Handlebar mode | Time on the ring |
-|---|---|---|
-| ![Route options and profile](docs/images/en/25-variantes.png) | ![Handlebar mode near a turn](docs/images/en/29-guidon-virage.png) | ![Time on the ring](docs/images/en/30-guidon-heure.png) |
-
-### Handlebar mode: your phone instead of the ring
-
-Black screen, large LED-style ring, speed, instruction and distance to the next turn, in portrait or landscape. **It works with or without a SmartHalo.**
-
-- **Open it**: during a ride, **Ride** tab, **Handlebar mode** button.
-- **Try it without moving**: outside a ride, **Handlebar demo**. A ride is simulated at 3× speed along the route shown on the map, or along a sample route. Nothing is recorded or sent to the SmartHalo.
-- **The ring** uses the colours the app sends to the SmartHalo: guidance arrows, speed or goal, time, battery, and alerts in the version with alerts. Its animations **imitate** the device's.
-- **Taps**: tap the screen with the same patterns as on the device. **The front light and its mode cannot be controlled from the screen**: those patterns do nothing there.
-- The screen stays on while this mode is open: use a **sturdy phone mount** and watch the phone's **battery**.
-
-### Voice and vibration, for a phone in your pocket
-
-During guidance, the phone can announce each turn as you approach and when it is time to turn, as well as leaving the route, a new route and arrival.
-
-- **Voice**: Android text-to-speech; music is lowered while it speaks.
-- **Vibration**: a short one on approach; when it is time to turn, **two pulses for right, three for left**.
-- Both can be set in the SmartHalo tab (“Guidance announcements”) or at the top of handlebar mode.
-
-In a pocket, you may not feel the vibration while riding: try the voice through the phone's speaker or a speaker mounted on the bike. **In France, [nothing on your ears while cycling](https://interieur.gouv.fr/content/download/94729/739637/file/flyer-oreillettes.pdf)** (document in French): earphones and headsets that play sound are banned. Elsewhere, check your local rules.
-
-### Route options
-
-The bottom panel opens **collapsed**, so you can see the map: the options, the climb in one line and the start button. Tap **Details** (or swipe the panel up) for the elevation profile, saving, compass and export; the handle or the back button collapses it.
-
-| Option | What the router is asked for |
-|---|---|
-| **Balanced** | A compromise between distance, traffic and hills |
-| **Fast** | More willing to use busier roads and to climb |
-| **Quiet** | Favours cycle paths, tracks and small streets |
-| **Fewer hills** | Avoids climbs, even if the ride gets longer |
-
-- These are **preferences** given to the [Valhalla](https://valhalla.github.io/valhalla/) routing engine: it weighs them, with no guarantee. **“Quiet” is no guarantee of safety.**
-- There is **no “scenic” option**: the engine has no such setting, and we chose not to fake one.
-- When two preferences give the same line, it is shown once. The other lines are grey on the map.
-- If the route options service does not answer, the app offers **a single route**, as in version 0.3.
-
-### Elevation profile
-
-Total climb and descent, steepest slope, and a chart you can explore with your finger (amber from 3%, red above 6%). It comes with each route option, saved routes and GPX files.
-
-Elevations come, in this order: from the file or saved route if it has enough of them (nothing is sent then), otherwise from the **Géoplateforme elevation service (IGN, RGE ALTI, France)**, otherwise from the routing service. The source is written under the chart. Climb figures are **estimates**.
-
-## Languages
-
-The app is in **French** on a phone set to French, and in **English** otherwise: screens, messages, guidance instructions, dates and numbers. On Android 13 or later, you can also pick HaloLibre's language in Android settings. After a language change, a route already computed keeps its instructions until the next computation. Place names and place types come from the search services and may stay in their original language (French, for Géoplateforme).
+- **Ride**: speed, distance, time, average, goal; recording with the screen off.
+- **Routes**: several route options with elevation profile, turn-by-turn or compass guidance, rerouting, saved routes, GPX import and export.
+- **Guidance**: on the ring, in handlebar mode on the phone, by voice and by vibration.
+- **Maps**: Plan IGN (French national map), IGN cycling map, IGN aerial imagery with roads and names, or OpenFreeMap (worldwide).
+- **Past rides**: history with track and statistics, export to Health Connect, GPX and TCX.
+- **Device**: front light (manual or after dark), brightness, alarm and tap code, password, name, sounds, compass, travel mode, power off, last parking spot, tap patterns.
+- **Alerts** for calls and messages on the ring (version with alerts).
+- **Languages**: French on a phone set to French, English otherwise (selectable on Android 13 or later).
 
 ## Installation
 
-Each release comes as two files. **The only difference is call and message alerts on the ring.**
+There are two files. **The only difference is call and message alerts.** In their names, `x.y.z` is the version number.
 
 | File | Installation | Alerts |
 |---|---|---|
-| `HaloLibre-0.5.0-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
-| `HaloLibre-0.5.0.apk` | **Advanced**, with a computer | Yes |
+| `HaloLibre-x.y.z-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
+| `HaloLibre-x.y.z.apk` | **Advanced**, with a computer | Yes |
 
 The version with alerts requires notification access. In some markets, Google Play Protect may [block an app installed from outside a store](https://developers.google.com/android/play-protect/warning-dev-guidance) that declares this access, when it is opened from a browser, a chat app or a file manager. Keep Play Protect turned on.
 
-### Simple installation: without alerts
+### Without alerts (simple)
 
-1. On your phone, open the [latest release page](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Download `HaloLibre-0.5.0-sans-alertes.apk`.
-3. Open the downloaded file.
-4. If Android asks, allow installation from this source, then install.
+On your phone, download the `-sans-alertes.apk` file from the [latest release](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest), open it, allow installation from this source if Android asks, then install.
 
-### Advanced installation: with alerts
+### With alerts (advanced)
 
 This method uses [ADB](https://developer.android.com/tools/adb), Google's developer tool. **It is not guaranteed to work on every phone.**
 
-1. On a computer, download `HaloLibre-0.5.0.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
+1. On a computer, download `HaloLibre-x.y.z.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
 2. Copy the APK into the `platform-tools` folder.
 3. On the phone, in “About phone”, tap “Build number” 7 times (its location varies between brands).
 4. In “Developer options”, turn on “USB debugging”.
 5. Connect the phone to the computer with a USB data cable.
 6. Open a terminal in the `platform-tools` folder and run:
-   - Windows (PowerShell): `.\adb install -r HaloLibre-0.5.0.apk`
-   - macOS and Linux: `./adb install -r HaloLibre-0.5.0.apk`
+   - Windows (PowerShell): `.\adb install -r HaloLibre-x.y.z.apk`
+   - macOS and Linux: `./adb install -r HaloLibre-x.y.z.apk`
 7. Accept the debugging prompt on the phone. If the command had already failed, run it again. It should print `Success`.
 8. **Turn USB debugging off.**
 9. In the app, open the **SmartHalo** tab, turn on “Call and message alerts” and grant notification access.
@@ -129,78 +65,69 @@ This method uses [ADB](https://developer.android.com/tools/adb), Google's develo
 
 Notification access technically lets an app see all notifications. HaloLibre only reads their **category** (call or message): neither the text nor the sender. During a ride, the ring flashes blue 3 times for a call and purple twice for a message.
 
-### Switching versions or updating
+### Updating
 
-Both files share the same app ID and signing key: install one **over** the other, **without uninstalling**. Uninstalling erases your ride history and saved routes. To go from the version without alerts to the full one, use the advanced method.
+Install the new file **over** the old one, **without uninstalling**: uninstalling erases your history and saved routes. You can switch between the two variants the same way (use the advanced method for the one with alerts). SHA-256 hashes are in `SHA256SUMS.txt`.
 
-To check a download, compare its SHA-256 hash with the release's `SHA256SUMS.txt`.
-
-### Turning the SmartHalo on
+## Setting up the SmartHalo
 
 It has no power button.
 
 1. **If it does not react, move it** (or move the bike), then tap it. With no phone connected, the touch sensor goes to sleep about 15 seconds after the last movement.
 2. **If it stays dead, plug it into USB**, then unplug it. Leave it charging if needed.
-
-According to the published firmware (your device's version may differ), it powers off completely:
-
-- **without a password, after 8 hours with no phone connection**;
-- when the battery is empty and it is not charging;
-- with the “Power off the SmartHalo” button in the app.
+3. Close any other app connected to the device, then, in the **SmartHalo** tab, tap **“Find my SmartHalo”** (and enter its password if it has one).
 
 > [!IMPORTANT]
-> **To keep it on, set a password** (SmartHalo tab). It removes the 8-hour shutdown; the device then stays on and keeps using its battery.
+> **To keep it on, set a password** (SmartHalo tab). Without one, it powers off after **8 hours with no phone connection**. With one, it stays on and keeps using its battery.
 
-Once off, its touch sensor is no longer powered and it no longer answers over Bluetooth: **the “Power off” button cannot turn it back on**.
+It also powers off when the battery is empty and it is not charging, or with the “Power off the SmartHalo” button. **That button cannot turn it back on**: once off, the device answers neither touch nor Bluetooth. These behaviours come from the published firmware; your device's version may differ.
 
-### First connection
+## Using the app
 
-1. Close any other app connected to the SmartHalo (nRF Connect, for instance).
-2. In the **SmartHalo** tab, tap **“Find my SmartHalo”**. Tap the device to wake it up; if it does not react, see “Turning the SmartHalo on”.
-3. If it is password-protected, enter the password.
-
-## Plan, save and start a route
-
-**Plan.** In the **Map** tab, tap **Plan a route** (or, in the search, “Plan a route between two points”). Pick the start, then the destination: an address, “My location” for the start, or a point you long-press (“Pick on the map”). Both ends stay at the top of the screen: tap one to change it, or tap ⇅ to prepare the way back. If you search for a destination directly, the route starts where you are.
-
-**Save.** Tap **Save** under the route. The suggested name is the destination; replace it if you like, and rename it later if needed. **Save** is also offered in the collapsed panel. You will find your routes with the **My routes** button, on the map when no route is shown (close it with ✕); the ⋮ menu renames or deletes them. A saved route keeps its line on the phone: you can reopen and follow it offline (the base map may be missing). If it was computed from “My location”, the starting point used for that computation is the one kept.
-
-**Start.** When you start guidance, the app checks where you are.
-
-| Situation | What happens |
-|---|---|
-| You are on the route (within a few tens of metres) | Guidance follows it as it is |
-| Elsewhere, with “My location” as the start | The route is recalculated from here to the destination |
-| Elsewhere, with a chosen start or a saved route | You choose: **Go from here to the destination**, or **Go to the start, then follow the route** |
-| Elsewhere, with a GPX file | The same choices, plus **Start the track as it is** |
-| Position not known yet | Guidance follows the route shown |
-
-“Go from here” computes a new route, which may differ from the one you prepared. Computations need the Internet. **Compass** mode points straight at the destination, without asking.
-
-| Start and destination | My routes | When you start |
+| Route options | My routes | Handlebar mode |
 |---|---|---|
-| ![Start and destination](docs/images/en/16-trajet-prepare.png) | ![My routes](docs/images/en/18-mes-trajets.png) | ![Choice at start](docs/images/en/24-lancement.png) |
+| ![Route options and profile](docs/images/en/25-variantes.png) | ![My routes](docs/images/en/18-mes-trajets.png) | ![Handlebar mode near a turn](docs/images/en/29-guidon-virage.png) |
 
-## Features
+### Planning and following a route
 
-The four tabs are **Ride**, **Map**, **Rides** and **SmartHalo** (device).
+- **Plan**: in the **Map** tab, search for a destination (starting where you are) or tap **Plan a route** to pick both ends, by address or long press.
+- **Save**: the suggested name is the destination, and you can change it. Routes are under **My routes** and can be followed offline (the base map may be missing).
+- **Starting away from the start point**: with “My location”, the route is recalculated; otherwise you choose between going from here to the destination and going to the start first (a GPX track can also be followed as it is). A new computation needs the Internet and may differ from the route you prepared.
 
-- **Ride**: speed, distance, time, average, goal; recording with the screen off; speed or goal shown on the ring.
-- **Handlebar mode**: a large ring on the phone, with or without a SmartHalo, plus a demo.
-- **Announcements**: voice and vibration near turns.
-- **Map**: route options, elevation profile, routes between any two points, saved routes, address suggestions in France, on-demand search outside France, long-press to pick a point, bike routing, turn-by-turn or compass guidance, rerouting when you leave the route, **GPX export and import**.
-- **Base maps**: Plan IGN (French national map), **IGN cycling map** (cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple; zoom in to see them all. Your route is highlighted in pink beneath the network: where a cycling line runs inside the band, the route follows or runs alongside a cycle facility), “Aerial and roads” (IGN imagery with roads and names), or OpenFreeMap (worldwide).
-- **Past rides**: history, track on the map (green start, red finish, expandable map), statistics, export to Health Connect, GPX and TCX. Until the base map has loaded, the track is shown on its own.
-- **Device**: front light (manual or after dark), ring brightness, alarm and tap code, password, name, sounds, compass, travel mode, power off, last parking spot.
-- **Alerts** for calls and messages on the ring during a ride (version with alerts).
-- **Taps**: assign actions to the tap patterns of your choice.
-- **Languages**: English and French.
+### Route options and elevation profile
 
-## Tap patterns
+Four preferences are given to the [Valhalla](https://valhalla.github.io/valhalla/) engine: **Balanced**, **Fast** (more willing to use busier roads and to climb), **Quiet** (cycle paths, tracks, small streets) and **Fewer hills**. It weighs them with no guarantee: **“Quiet” is no guarantee of safety.** Identical lines are merged; if the service does not answer, a single route is offered.
+
+Tap **Details** for the profile (amber from 3%, red above 6%). Elevations come from the file or saved route, otherwise from the Géoplateforme (RGE ALTI, France), otherwise from the routing service; the source is shown, and climb figures are **estimates**.
+
+### IGN cycling map
+
+<img src="docs/images/plan-velo.png" width="300" alt="IGN cycling map with a route highlighted in pink">
+
+*Rendered in a browser, Bastille – Austerlitz area, Paris. Map © IGN Géoplateforme; route © OpenStreetMap contributors.*
+
+This base map, for France, combines the Plan IGN and BD TOPO vector tiles from the Géoplateforme. Zoom in to see the details.
+
+| Colour | Meaning |
+|---|---|
+| Blue, solid or dashed | Cycle track or cycle lane |
+| Green, solid or dashed | Greenway or shared-use path |
+| Purple | Cycle route |
+| Pink | Your route, placed beneath the cycling network |
+
+A blue or green line inside the pink band indicates a cycle facility followed or run alongside. It is read by eye: a nearby track may fall inside the band, and the route (OpenStreetMap) may differ from the network shown (IGN).
+
+### Handlebar mode and announcements
+
+**Handlebar mode turns your phone screen into the ring**, with or without a SmartHalo: large ring, speed and next turn. Open it from the **Ride** tab during a ride; outside a ride, **Handlebar demo** simulates one (3×) without recording anything. You can tap the screen as you would the device, except to control the front light. Use a **sturdy phone mount** and watch the **battery**.
+
+**Voice and vibration** (a short one on approach, then two for right and three for left) are set under “Guidance announcements”. While riding, you may not feel the vibration: try the voice through the phone's speaker or a speaker mounted on the bike. **In France, [nothing on your ears while cycling](https://interieur.gouv.fr/content/download/94729/739637/file/flyer-oreillettes.pdf)** (document in French): earphones and headsets that play sound are banned. Elsewhere, check your local rules.
+
+### Tap patterns
 
 A tap is **long** if it lasts more than 0.3 s. A half-second pause ends the pattern. Up to 8 taps.
 
-### Configurable in the app (SmartHalo tab, “Taps”)
+#### Configurable in the app (SmartHalo tab, “Taps”)
 
 | Default pattern | Default action |
 |---|---|
@@ -212,7 +139,7 @@ You can change these actions and add patterns. Actions: nothing, time, goal, bat
 
 Reassigning the double tap tells the SmartHalo to stop toggling the light itself. This setting is lost on disconnection, and the app sends it again each time it connects.
 
-### Alarm code
+#### Alarm code
 
 - Always **5 taps**, short or long, set under “Anti-theft alarm”.
 - It **disarms** the alarm at any time, and **arms** it only when no phone is connected (the code is ignored when the alarm is disarmed and the device is charging).
@@ -220,7 +147,7 @@ Reassigning the double tap tells the SmartHalo to stop toggling the light itself
 - Reconnecting the app also disarms the alarm.
 - An app pattern identical to the code never reaches the app.
 
-### Built into the firmware
+#### Built into the firmware
 
 | Pattern | Effect |
 |---|---|
@@ -230,26 +157,6 @@ Reassigning the double tap tells the SmartHalo to stop toggling the light itself
 | Short, short, short, long, short, short, short, long | Hidden tune |
 
 These behaviours come from reading the published firmware; the version on your device may differ.
-
-## Compared with the original features
-
-The list of original features comes from the Play Store listing, release notes and user reviews. We do not know **which of them depended on SmartHalo's servers**. The “Internet” column shows what the current version needs.
-
-| Original feature | HaloLibre 0.5 | Internet |
-|---|---|---|
-| Turn-by-turn guidance on OpenStreetMap | Yes | To compute and recompute routes |
-| GPX | Import and export | No |
-| Automatic light | Yes, at sunset (computed on the phone); off when the ride ends | No |
-| Anti-theft alarm | Yes | No |
-| Goals, activity tracking | Distance goal and local history | No |
-| Call, SMS and message notifications | Version with alerts: calls and messages, whatever app they come from | No |
-| Weather alerts | **No** | |
-| Strava | Through a file, in a few taps (no automatic upload) | Yes |
-| Online account and sync | **No** | |
-| Firmware update | **No**, on purpose: no risk of bricking the device this way | |
-| Automatic ride start | **No**, rides are started by hand | |
-
-There is no dedicated screen for the free compass (heading north), music or the device's demo animations.
 
 ## Fitness and health apps
 
@@ -261,6 +168,18 @@ HaloLibre writes a cycling session to **Health Connect** with its route, distanc
 | Google Health (successor to Google Fit) | [Says it connects to apps through Health Connect](https://blog.google/products-and-platforms/products/google-health/google-health-app/). Google Fit [is to be shut down](https://www.techrepublic.com/article/news-google-health-fitbit-ai-coach-fitbit-air/). Route import is unverified. |
 | Withings | [Announced its Health Connect integration](https://android-developers.googleblog.com/2023/03/withings-reduces-data-sync-code-with--health-and-fitness-api-health-connect.html). Import of rides from another app is unverified. |
 | Strava | [Its help page](https://support.strava.com/en-us/articles/15401554-health-connect-and-strava) describes sending activities to Health Connect and receiving weight, with no mention of importing activities. Use **“Send to Strava”**: the GPX is saved, then the upload page opens. |
+
+## Differences from the original app
+
+Based on the Play Store listing, release notes and user reviews, HaloLibre **does not offer**:
+
+- weather alerts;
+- an online account and sync;
+- firmware updates, on purpose, to avoid any risk of bricking the device;
+- automatic ride start;
+- dedicated screens for the free compass, music and demo animations.
+
+Uploading to Strava goes through a file. Notifications are limited to calls and messages, whatever app they come from (version with alerts).
 
 ## Password and security
 
