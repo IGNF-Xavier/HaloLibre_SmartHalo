@@ -22,7 +22,7 @@ Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anne
 
 > [!IMPORTANT]
 > ## Itinéraire vélo : nous l'attendons de la Géoplateforme
-> **Nous sommes fortement en attente d'un calcul d'itinéraire à vélo par la Géoplateforme (IGN).** HaloLibre s'appuie sur elle pour la recherche d'adresses, deux fonds de carte et le profil altimétrique. Pour calculer les itinéraires vélo, l'application passe par des serveurs publics OpenStreetMap (FOSSGIS). En novembre 2026, [la page de l'application Cartes IGN](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) indique que le calcul d'itinéraire à vélo est à l'étude.
+> **Nous sommes fortement en attente d'un calcul d'itinéraire à vélo par la Géoplateforme (IGN).** HaloLibre s'appuie sur elle pour la recherche d'adresses, trois fonds de carte et le profil altimétrique. Pour calculer les itinéraires vélo, l'application passe par des serveurs publics OpenStreetMap (FOSSGIS). En novembre 2026, [la page de l'application Cartes IGN](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) indique que le calcul d'itinéraire à vélo est à l'étude.
 
 | Rouler | Recherche | Itinéraire | Sortie | SmartHalo |
 |---|---|---|---|---|
@@ -30,7 +30,17 @@ Application Android libre pour le **SmartHalo 1**, l'accessoire de vélo à anne
 
 *Images avec des données d'exemple. La carte y est absente ou remplacée par un fond uni.*
 
-## Nouveau dans la 0.4 : mode guidon, choix d'itinéraires, profil altimétrique
+## Nouveau dans la 0.5 : le plan vélo IGN
+
+<img src="docs/images/plan-velo.png" width="300" alt="Fond Plan vélo IGN avec un trajet surligné en rose">
+
+*Aperçu rendu dans un navigateur, secteur Bastille – Austerlitz à Paris. Carte © IGN Géoplateforme ; itinéraire © contributeurs OpenStreetMap.*
+
+Dans l'onglet Carte, choisissez le fond **Plan vélo IGN** : pistes en bleu, bandes en tirets bleus, voies vertes en vert, itinéraires cyclables en violet. Les détails apparaissent en zoomant. En France.
+
+Votre trajet y est **surligné en rose, sous le réseau cyclable** : une ligne bleue ou verte qui suit la bande indique que le trajet suit ou longe un aménagement ; une bande vide, qu'aucun n'y est dessiné. C'est une lecture à l'œil : une piste voisine peut tomber dans la bande, et l'itinéraire (OpenStreetMap) peut différer du réseau affiché (IGN).
+
+## Depuis la 0.4 : mode guidon, choix d'itinéraires, profil altimétrique
 
 | Plusieurs itinéraires | Mode guidon | L'heure sur l'anneau |
 |---|---|---|
@@ -88,15 +98,15 @@ Chaque version est proposée en deux fichiers. **La seule différence : les aler
 
 | Fichier | Installation | Alertes |
 |---|---|---|
-| `HaloLibre-0.4.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
-| `HaloLibre-0.4.0.apk` | **Avancée**, avec un ordinateur | Oui |
+| `HaloLibre-0.5.0-sans-alertes.apk` | **Simple**, depuis le téléphone (recommandée) | Non |
+| `HaloLibre-0.5.0.apk` | **Avancée**, avec un ordinateur | Oui |
 
 La version avec alertes demande l'accès aux notifications. Google Play Protect peut, sur certains marchés, [bloquer l'installation d'une application hors boutique](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=fr) qui déclare cet accès, lorsqu'elle est ouverte depuis un navigateur, une messagerie ou un gestionnaire de fichiers. Gardez Play Protect activé.
 
 ### Installation simple : sans alertes
 
 1. Sur le téléphone, ouvrez la [page de la dernière version](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Téléchargez `HaloLibre-0.4.0-sans-alertes.apk`.
+2. Téléchargez `HaloLibre-0.5.0-sans-alertes.apk`.
 3. Ouvrez le fichier téléchargé.
 4. Si Android le demande, autorisez l'installation depuis cette source, puis installez.
 
@@ -104,14 +114,14 @@ La version avec alertes demande l'accès aux notifications. Google Play Protect 
 
 Cette méthode passe par [ADB](https://developer.android.com/tools/adb), l'outil de Google pour les développeurs. **Son succès n'est pas garanti sur tous les téléphones.**
 
-1. Sur l'ordinateur, téléchargez `HaloLibre-0.4.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
+1. Sur l'ordinateur, téléchargez `HaloLibre-0.5.0.apk` et les [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), puis décompressez ces derniers.
 2. Copiez l'APK dans le dossier `platform-tools`.
 3. Sur le téléphone, dans « À propos du téléphone », touchez 7 fois « Numéro de build » (ou « Numéro de version » ; l'emplacement varie selon la marque).
 4. Dans « Options pour les développeurs », activez « Débogage USB ».
 5. Reliez le téléphone à l'ordinateur par un câble USB de données.
 6. Ouvrez un terminal dans le dossier `platform-tools` et lancez :
-   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.4.0.apk`
-   - macOS et Linux : `./adb install -r HaloLibre-0.4.0.apk`
+   - Windows (PowerShell) : `.\adb install -r HaloLibre-0.5.0.apk`
+   - macOS et Linux : `./adb install -r HaloLibre-0.5.0.apk`
 7. Sur le téléphone, acceptez la demande de débogage. Si la commande avait déjà échoué, relancez-la. Elle doit afficher `Success`.
 8. **Désactivez le débogage USB.**
 9. Dans l'application, onglet **SmartHalo**, activez « Alertes d'appels et de messages » et accordez l'accès aux notifications.
@@ -223,7 +233,7 @@ Ces comportements viennent de la lecture du micrologiciel publié ; la version i
 
 La liste des anciennes fonctions vient de la fiche Play Store, des notes de version et d'avis d'utilisateurs. Nous ne savons pas **lesquelles dépendaient des serveurs de SmartHalo**. La colonne « Internet » indique ce qu'exige la version actuelle.
 
-| Ancienne fonction | HaloLibre 0.4 | Internet |
+| Ancienne fonction | HaloLibre 0.5 | Internet |
 |---|---|---|
 | Guidage virage par virage sur OpenStreetMap | Oui | Pour calculer et recalculer l'itinéraire |
 | GPX | Import et export | Non |

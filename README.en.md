@@ -22,7 +22,7 @@ Free, open-source Android app for the **SmartHalo 1**, the LED-ring bike accesso
 
 > [!IMPORTANT]
 > ## Bike routing: we are waiting for Géoplateforme
-> **We are strongly awaiting bicycle routing from the Géoplateforme (IGN), the French national mapping platform.** HaloLibre relies on it for address search, two base maps and the elevation profile. For bike routes, the app uses public OpenStreetMap servers (FOSSGIS). In November 2026, [the page of IGN's own map app](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) (in French) says bike routing is under study.
+> **We are strongly awaiting bicycle routing from the Géoplateforme (IGN), the French national mapping platform.** HaloLibre relies on it for address search, three base maps and the elevation profile. For bike routes, the app uses public OpenStreetMap servers (FOSSGIS). In November 2026, [the page of IGN's own map app](https://www.ign.fr/telechargez-application-cartographique-cartes-ign) (in French) says bike routing is under study.
 
 | Ride | Search | Route | Past ride | Device |
 |---|---|---|---|---|
@@ -30,7 +30,17 @@ Free, open-source Android app for the **SmartHalo 1**, the LED-ring bike accesso
 
 *Pictures with sample data. The map is missing or replaced by a flat colour.*
 
-## New in 0.4: handlebar mode, route options, elevation profile
+## New in 0.5: the IGN cycling map
+
+<img src="docs/images/plan-velo.png" width="300" alt="IGN cycling map with a route highlighted in pink">
+
+*Preview rendered in a browser, Bastille – Austerlitz area, Paris. Map © IGN Géoplateforme; route © OpenStreetMap contributors.*
+
+In the Map tab, pick the **IGN cycling map**: cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple. Details appear as you zoom in. France.
+
+Your route is **highlighted in pink, beneath the cycling network**: a blue or green line following the band means the route follows or runs alongside a cycle facility; an empty band means none is drawn there. It is read by eye: a nearby track may fall inside the band, and the route (OpenStreetMap) may differ from the network shown (IGN).
+
+## Added in 0.4: handlebar mode, route options, elevation profile
 
 | Route options | Handlebar mode | Time on the ring |
 |---|---|---|
@@ -88,15 +98,15 @@ Each release comes as two files. **The only difference is call and message alert
 
 | File | Installation | Alerts |
 |---|---|---|
-| `HaloLibre-0.4.0-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
-| `HaloLibre-0.4.0.apk` | **Advanced**, with a computer | Yes |
+| `HaloLibre-0.5.0-sans-alertes.apk` (*without alerts*) | **Simple**, from the phone (recommended) | No |
+| `HaloLibre-0.5.0.apk` | **Advanced**, with a computer | Yes |
 
 The version with alerts requires notification access. In some markets, Google Play Protect may [block an app installed from outside a store](https://developers.google.com/android/play-protect/warning-dev-guidance) that declares this access, when it is opened from a browser, a chat app or a file manager. Keep Play Protect turned on.
 
 ### Simple installation: without alerts
 
 1. On your phone, open the [latest release page](https://github.com/IGNF-Xavier/HaloLibre_SmartHalo/releases/latest).
-2. Download `HaloLibre-0.4.0-sans-alertes.apk`.
+2. Download `HaloLibre-0.5.0-sans-alertes.apk`.
 3. Open the downloaded file.
 4. If Android asks, allow installation from this source, then install.
 
@@ -104,14 +114,14 @@ The version with alerts requires notification access. In some markets, Google Pl
 
 This method uses [ADB](https://developer.android.com/tools/adb), Google's developer tool. **It is not guaranteed to work on every phone.**
 
-1. On a computer, download `HaloLibre-0.4.0.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
+1. On a computer, download `HaloLibre-0.5.0.apk` and [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), then unzip the latter.
 2. Copy the APK into the `platform-tools` folder.
 3. On the phone, in “About phone”, tap “Build number” 7 times (its location varies between brands).
 4. In “Developer options”, turn on “USB debugging”.
 5. Connect the phone to the computer with a USB data cable.
 6. Open a terminal in the `platform-tools` folder and run:
-   - Windows (PowerShell): `.\adb install -r HaloLibre-0.4.0.apk`
-   - macOS and Linux: `./adb install -r HaloLibre-0.4.0.apk`
+   - Windows (PowerShell): `.\adb install -r HaloLibre-0.5.0.apk`
+   - macOS and Linux: `./adb install -r HaloLibre-0.5.0.apk`
 7. Accept the debugging prompt on the phone. If the command had already failed, run it again. It should print `Success`.
 8. **Turn USB debugging off.**
 9. In the app, open the **SmartHalo** tab, turn on “Call and message alerts” and grant notification access.
@@ -225,7 +235,7 @@ These behaviours come from reading the published firmware; the version on your d
 
 The list of original features comes from the Play Store listing, release notes and user reviews. We do not know **which of them depended on SmartHalo's servers**. The “Internet” column shows what the current version needs.
 
-| Original feature | HaloLibre 0.4 | Internet |
+| Original feature | HaloLibre 0.5 | Internet |
 |---|---|---|
 | Turn-by-turn guidance on OpenStreetMap | Yes | To compute and recompute routes |
 | GPX | Import and export | No |
