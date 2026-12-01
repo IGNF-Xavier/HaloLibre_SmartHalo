@@ -44,7 +44,16 @@ class MapStyleTest {
         // Toutes les ressources viennent de la Géoplateforme, en HTTPS.
         val addresses = Regex("[a-z]+://[^\"]+").findAll(j.toString().replace("\\/", "/")).map { it.value }.toList()
         assertTrue(addresses.isNotEmpty() && addresses.all { it.startsWith("https://data.geopf.fr/") })
-        assertNotEquals(MapStyle.IGN_PLAN.routeColor, MapStyle.IGN_VELO.routeColor)
+        // Le surlignage passe sous toutes les couches cyclables, qui restent donc visibles, et au-dessus des routes.
+        val corridor = MapStyle.IGN_VELO.corridor!!
+        val ids = layers.map { it.getString("id") }
+        val at = ids.indexOf(corridor.below)
+        assertTrue(at >= 0)
+        val cycling = ids.indices.filter { ids[it].startsWith("velo-") || "piste cyclable" in ids[it] }
+        assertTrue(cycling.all { it >= at })
+        assertTrue(ids.indices.filter { layers[it].optString("source-layer").startsWith("routier_route") && layers[it].getString("type") == "line" }.all { it < at })
+        assertTrue(corridor.opacity in 0.3f..0.8f)
+        assertEquals(listOf(MapStyle.IGN_VELO), MapStyle.entries.filter { it.corridor != null })
         assertEquals(MapStyle.IGN_VELO, MapStyle.fromName("IGN_VELO"))
     }
 

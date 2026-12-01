@@ -25,7 +25,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -70,25 +72,41 @@ private fun lineOf(points: List<Point>) = FeatureCollection.fromFeatures(
     if (points.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(points.map { it.geo() }))),
 )
 
-private fun addOverlays(style: Style, routeColor: String) {
+private fun addOverlays(style: Style, look: MapStyle) {
     style.addSource(GeoJsonSource(OTHERS))
     style.addSource(GeoJsonSource(ROUTE))
     style.addSource(GeoJsonSource(DESTINATION))
     style.addSource(GeoJsonSource(POSITION))
     style.addSource(GeoJsonSource(ORIGIN))
-    // Un liseré blanc détache l'itinéraire des photos aériennes comme du plan.
-    fun line(id: String, color: String, width: Float) = LineLayer(id, ROUTE).withProperties(
-        PropertyFactory.lineColor(color), PropertyFactory.lineWidth(width),
+    // Sur un fond à surlignage, les tracés se glissent sous le réseau cyclable et les noms.
+    val corridor = look.corridor
+    val below = corridor?.below?.takeIf { style.getLayer(it) != null }
+    fun put(layer: Layer) = if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+    fun stroke(id: String, source: String, color: String) = LineLayer(id, source).withProperties(
+        PropertyFactory.lineColor(color),
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
-    fun other(id: String, color: String, width: Float) = LineLayer(id, OTHERS).withProperties(
-        PropertyFactory.lineColor(color), PropertyFactory.lineWidth(width),
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-    )
-    style.addLayer(other("variantes-liseret", "#FFFFFF", 7f))
-    style.addLayer(other("variantes-ligne", "#6B7385", 4f))
-    style.addLayer(line("trajet-liseret", "#FFFFFF", 10f))
-    style.addLayer(line("trajet-ligne", routeColor, 6f))
+    fun line(id: String, source: String, color: String, width: Float) =
+        stroke(id, source, color).withProperties(PropertyFactory.lineWidth(width))
+    put(line("variantes-liseret", OTHERS, "#FFFFFF", 7f))
+    put(line("variantes-ligne", OTHERS, "#6B7385", 4f))
+    if (corridor != null && below != null) {
+        // La bande s'élargit avec le zoom pour contenir les bandes cyclables dessinées au bord de la chaussée.
+        fun band() = Expression.interpolate(
+            Expression.exponential(1.4f), Expression.zoom(),
+            Expression.stop(12, 9f), Expression.stop(15, 14f), Expression.stop(16, 19f), Expression.stop(18, 34f),
+        )
+        put(
+            stroke("trajet-bande", ROUTE, corridor.fill)
+                .withProperties(PropertyFactory.lineWidth(band()), PropertyFactory.lineOpacity(corridor.opacity)),
+        )
+        // Deux filets nets gardent le tracé lisible dehors.
+        put(line("trajet-bords", ROUTE, corridor.edge, 1.5f).withProperties(PropertyFactory.lineGapWidth(band())))
+    } else {
+        // Un liseré blanc détache l'itinéraire des photos aériennes comme du plan.
+        put(line("trajet-liseret", ROUTE, "#FFFFFF", 10f))
+        put(line("trajet-ligne", ROUTE, corridor?.edge ?: "#1646C4", 6f))
+    }
     fun dot(id: String, source: String, color: String, radius: Float) = CircleLayer(id, source).withProperties(
         PropertyFactory.circleColor(color), PropertyFactory.circleRadius(radius),
         PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
@@ -158,8 +176,8 @@ fun HaloMap(
         loaded = null
         val json = content.style.json
         val builder = if (json != null) Style.Builder().fromJson(json) else Style.Builder().fromUri(content.style.url!!)
-        val routeColor = content.style.routeColor
-        m.setStyle(builder) { addOverlays(it, routeColor); loaded = it }
+        val look = content.style
+        m.setStyle(builder) { addOverlays(it, look); loaded = it }
     }
 
     LaunchedEffect(loaded, content.route, content.others, content.destination, content.position, content.origin) {

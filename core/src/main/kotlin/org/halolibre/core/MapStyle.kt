@@ -4,8 +4,8 @@ package org.halolibre.core
 enum class MapStyle(
     private val titles: Pair<String, String>, private val summaries: Pair<String, String>,
     private val credits: Pair<String, String>, val url: String?, private val rasters: List<Raster>,
-    /** Couleur de l'itinéraire dessiné sur ce fond. */
-    val routeColor: String = "#1646C4",
+    /** Non nul quand l'itinéraire est un surlignage glissé sous des couches du fond ; sinon un trait posé dessus. */
+    val corridor: Corridor? = null,
 ) {
     IGN_PLAN(
         "Plan IGN" to "Plan IGN", "La carte de l'IGN. Détaillée sur la France." to "The French national map. Detailed over France.",
@@ -14,13 +14,13 @@ enum class MapStyle(
     ),
     IGN_VELO(
         "Plan vélo IGN" to "IGN cycling map",
-        "Pistes en bleu, bandes en tirets bleus, voies vertes en vert, itinéraires en violet. Zoomez pour tout voir. En France." to
-            "Cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple. Zoom in to see them all. France.",
+        "Pistes en bleu, bandes en tirets bleus, voies vertes en vert, itinéraires en violet, votre trajet surligné en rose. Zoomez pour tout voir. En France." to
+            "Cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple, your route highlighted in pink. Zoom in to see them all. France.",
         "© IGN Géoplateforme" to "© IGN Géoplateforme",
         // Le style est fourni avec l'application ; ses tuiles viennent de la Géoplateforme.
         "asset://plan-ign-velo.json", emptyList(),
-        // Le bleu habituel se confondrait avec celui des pistes cyclables.
-        routeColor = "#C2187A",
+        // Le tracé passe sous le réseau cyclable, qui garde ainsi ses couleurs là où le trajet l'emprunte.
+        corridor = Corridor("velo-itineraire-halo", "#E0409A", 0.6f, "#A3105F"),
     ),
     IGN_ORTHO(
         "Aérien et routes" to "Aerial and roads",
@@ -36,6 +36,12 @@ enum class MapStyle(
         "© contributeurs OpenStreetMap, OpenMapTiles, OpenFreeMap" to "© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap",
         "https://tiles.openfreemap.org/styles/liberty", emptyList(),
     );
+
+    /**
+     * Surlignage d'itinéraire : une bande translucide de couleur [fill], bordée de [edge], placée sous la
+     * couche [below] du fond et toutes celles qui la suivent.
+     */
+    class Corridor(val below: String, val fill: String, val opacity: Float, val edge: String)
 
     val title get() = tr(titles.first, titles.second)
     val summary get() = tr(summaries.first, summaries.second)

@@ -179,7 +179,7 @@ The four tabs are **Ride**, **Map**, **Rides** and **SmartHalo** (device).
 - **Handlebar mode**: a large ring on the phone, with or without a SmartHalo, plus a demo.
 - **Announcements**: voice and vibration near turns.
 - **Map**: route options, elevation profile, routes between any two points, saved routes, address suggestions in France, on-demand search outside France, long-press to pick a point, bike routing, turn-by-turn or compass guidance, rerouting when you leave the route, **GPX export and import**.
-- **Base maps**: Plan IGN (French national map), **IGN cycling map** (cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple; zoom in to see them all), “Aerial and roads” (IGN imagery with roads and names), or OpenFreeMap (worldwide).
+- **Base maps**: Plan IGN (French national map), **IGN cycling map** (cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple; zoom in to see them all. Your route is highlighted in pink beneath the network: where a cycling line runs inside the band, the route follows or runs alongside a cycle facility), “Aerial and roads” (IGN imagery with roads and names), or OpenFreeMap (worldwide).
 - **Past rides**: history, track on the map (green start, red finish, expandable map), statistics, export to Health Connect, GPX and TCX. Until the base map has loaded, the track is shown on its own.
 - **Device**: front light (manual or after dark), ring brightness, alarm and tap code, password, name, sounds, compass, travel mode, power off, last parking spot.
 - **Alerts** for calls and messages on the ring during a ride (version with alerts).
