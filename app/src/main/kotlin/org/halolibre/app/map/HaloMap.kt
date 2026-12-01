@@ -70,7 +70,7 @@ private fun lineOf(points: List<Point>) = FeatureCollection.fromFeatures(
     if (points.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(points.map { it.geo() }))),
 )
 
-private fun addOverlays(style: Style) {
+private fun addOverlays(style: Style, routeColor: String) {
     style.addSource(GeoJsonSource(OTHERS))
     style.addSource(GeoJsonSource(ROUTE))
     style.addSource(GeoJsonSource(DESTINATION))
@@ -88,7 +88,7 @@ private fun addOverlays(style: Style) {
     style.addLayer(other("variantes-liseret", "#FFFFFF", 7f))
     style.addLayer(other("variantes-ligne", "#6B7385", 4f))
     style.addLayer(line("trajet-liseret", "#FFFFFF", 10f))
-    style.addLayer(line("trajet-ligne", "#1646C4", 6f))
+    style.addLayer(line("trajet-ligne", routeColor, 6f))
     fun dot(id: String, source: String, color: String, radius: Float) = CircleLayer(id, source).withProperties(
         PropertyFactory.circleColor(color), PropertyFactory.circleRadius(radius),
         PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
@@ -158,7 +158,8 @@ fun HaloMap(
         loaded = null
         val json = content.style.json
         val builder = if (json != null) Style.Builder().fromJson(json) else Style.Builder().fromUri(content.style.url!!)
-        m.setStyle(builder) { addOverlays(it); loaded = it }
+        val routeColor = content.style.routeColor
+        m.setStyle(builder) { addOverlays(it, routeColor); loaded = it }
     }
 
     LaunchedEffect(loaded, content.route, content.others, content.destination, content.position, content.origin) {

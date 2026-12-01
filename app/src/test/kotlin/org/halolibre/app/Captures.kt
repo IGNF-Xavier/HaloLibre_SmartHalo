@@ -1,5 +1,6 @@
 package org.halolibre.app
 
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarHostState
@@ -154,6 +155,17 @@ open class Captures {
         shot("39-carte-libre", Tab.MAP) { MapScreen(MapUi(saved = saved), MapActions(openSearch = { o -> opened = o }), it, fakeMap) }
         rule.onNodeWithText(tr("Mes trajets (2)", "My routes (2)")).performClick()
         assertTrue(opened)
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-rFR-w360dp-h640dp-320dpi", application = android.app.Application::class)
+    @Test fun fondsDeCartePetitEcran() {
+        var chosen: MapStyle? = null
+        rule.setContent { HaloTheme(false) { Surface { StyleChoices(MapStyle.IGN_VELO) { chosen = it } } } }
+        val folder = if (Lang.english) "build/captures/en" else "build/captures"
+        rule.onRoot().captureRoboImage("$folder/41-fonds-de-carte.png")
+        // Le dernier fond de la liste reste accessible, au besoin en faisant défiler.
+        rule.onNodeWithText("OpenFreeMap").performScrollTo().performClick()
+        assertEquals(MapStyle.OPEN_FREE_MAP, chosen)
     }
 
     @Test fun aucunTrajet() = shot("40-aucun-trajet", Tab.MAP) {

@@ -14,6 +14,7 @@ Les bibliothèques entraînent leurs propres dépendances, sous leurs licences r
 |---|---|
 | Géoplateforme (IGN) : cartes, photos, adresses, altitudes | © IGN Géoplateforme ; source des altitudes sous le profil |
 | OpenStreetMap : données de carte, recherche mondiale, itinéraires | © contributeurs OpenStreetMap |
+| Style « Plan vélo IGN » (`app/src/main/assets/plan-ign-velo.json`) : tuiles vectorielles Plan IGN et BD TOPO, polices et pictogrammes de la Géoplateforme | © IGN Géoplateforme |
 | OpenFreeMap, OpenMapTiles | © OpenMapTiles, OpenFreeMap |
 | FOSSGIS : serveurs d'itinéraire (Valhalla et OSRM) | Mention et lien « Corriger la carte » |
 

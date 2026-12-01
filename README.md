@@ -177,7 +177,7 @@ D'après le micrologiciel publié (la version de votre appareil peut différer),
 - **Mode guidon** : grand anneau sur le téléphone, avec ou sans SmartHalo, et démonstration.
 - **Annonces** : voix et vibrations à l'approche des virages.
 - **Carte** : plusieurs itinéraires au choix, profil altimétrique, trajet entre deux points au choix, trajets enregistrés, suggestions d'adresses en France, recherche hors de France sur demande, appui long pour choisir un point, itinéraire vélo, guidage virage par virage ou à la boussole, recalcul si vous sortez du trajet, **export et import GPX**.
-- **Fonds de carte** : Plan IGN, photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
+- **Fonds de carte** : Plan IGN, **plan vélo IGN** (pistes en bleu, bandes en tirets bleus, voies vertes en vert, itinéraires cyclables en violet ; zoomez pour tout voir), photos aériennes IGN avec routes et noms, ou OpenFreeMap (monde entier).
 - **Sorties** : historique, tracé sur la carte (départ en vert, arrivée en rouge, carte à agrandir), statistiques, envoi vers Santé Connect, export GPX et TCX. Tant que le fond de carte n'est pas chargé, le tracé s'affiche seul.
 - **SmartHalo** : éclairage (manuel ou à la nuit), luminosité de l'anneau, alarme et code tactile, mot de passe, nom, sons, boussole, mode transport, extinction, dernier stationnement.
 - **Alertes** d'appels et de messages sur l'anneau pendant une sortie (version avec alertes).

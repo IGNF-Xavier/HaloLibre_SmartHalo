@@ -32,6 +32,22 @@ class SearchTest {
 }
 
 class MapStyleTest {
+    @Test fun cyclingStyleShippedWithTheAppIsUsable() {
+        val name = MapStyle.IGN_VELO.url!!.removePrefix("asset://")
+        // Les tests de :core s'exécutent depuis son dossier.
+        val j = org.json.JSONObject(java.io.File("../app/src/main/assets/$name").readText())
+        assertEquals(8, j.getInt("version"))
+        val sources = j.getJSONObject("sources")
+        val layers = j.getJSONArray("layers").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        layers.filter { it.has("source") }.forEach { assertTrue(sources.has(it.getString("source"))) }
+        assertTrue(layers.count { it.getString("id").startsWith("velo-") } >= 7)
+        // Toutes les ressources viennent de la Géoplateforme, en HTTPS.
+        val addresses = Regex("[a-z]+://[^\"]+").findAll(j.toString().replace("\\/", "/")).map { it.value }.toList()
+        assertTrue(addresses.isNotEmpty() && addresses.all { it.startsWith("https://data.geopf.fr/") })
+        assertNotEquals(MapStyle.IGN_PLAN.routeColor, MapStyle.IGN_VELO.routeColor)
+        assertEquals(MapStyle.IGN_VELO, MapStyle.fromName("IGN_VELO"))
+    }
+
     @Test fun rasterStyleIsValidJson() {
         val j = org.json.JSONObject(MapStyle.IGN_ORTHO.json!!)
         assertEquals(2, j.getJSONArray("layers").length())

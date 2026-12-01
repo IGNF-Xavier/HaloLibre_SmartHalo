@@ -4,11 +4,23 @@ package org.halolibre.core
 enum class MapStyle(
     private val titles: Pair<String, String>, private val summaries: Pair<String, String>,
     private val credits: Pair<String, String>, val url: String?, private val rasters: List<Raster>,
+    /** Couleur de l'itinéraire dessiné sur ce fond. */
+    val routeColor: String = "#1646C4",
 ) {
     IGN_PLAN(
         "Plan IGN" to "Plan IGN", "La carte de l'IGN. Détaillée sur la France." to "The French national map. Detailed over France.",
         "© IGN Géoplateforme" to "© IGN Géoplateforme",
         "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json", emptyList(),
+    ),
+    IGN_VELO(
+        "Plan vélo IGN" to "IGN cycling map",
+        "Pistes en bleu, bandes en tirets bleus, voies vertes en vert, itinéraires en violet. Zoomez pour tout voir. En France." to
+            "Cycle tracks in blue, cycle lanes dashed blue, greenways in green, cycle routes in purple. Zoom in to see them all. France.",
+        "© IGN Géoplateforme" to "© IGN Géoplateforme",
+        // Le style est fourni avec l'application ; ses tuiles viennent de la Géoplateforme.
+        "asset://plan-ign-velo.json", emptyList(),
+        // Le bleu habituel se confondrait avec celui des pistes cyclables.
+        routeColor = "#C2187A",
     ),
     IGN_ORTHO(
         "Aérien et routes" to "Aerial and roads",

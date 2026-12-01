@@ -842,9 +842,17 @@ fun MapScreen(
 @Composable
 fun StyleSheet(selected: MapStyle, choose: (MapStyle) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismiss) {
+        StyleChoices(selected) { choose(it); onDismiss() }
+    }
+}
+
+/** La liste des fonds ; elle défile si l'écran est trop petit pour la montrer entière. */
+@Composable
+fun StyleChoices(selected: MapStyle, choose: (MapStyle) -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(tr("Fond de carte", "Base map"), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
         MapStyle.entries.forEach { style ->
-            SettingRow(style.title, style.summary, onClick = { choose(style); onDismiss() }) {
+            SettingRow(style.title, style.summary, onClick = { choose(style) }) {
                 RadioButton(style == selected, null)
             }
         }
